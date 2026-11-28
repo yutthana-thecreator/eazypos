@@ -13,6 +13,7 @@ export const LIMITS = {
   signup: { max: 5, windowMs: 60 * MIN }, // นับบัญชีที่สมัครสำเร็จ ต่อ IP
   forgot: { max: 5, windowMs: 60 * MIN }, // นับทุกคำขอ ต่อ IP
   pin: { max: 5, windowMs: 15 * MIN }, // PIN ผิด ต่อพนักงาน 1 คน
+  support: { max: 5, windowMs: 60 * MIN }, // ฟอร์มขอความช่วยเหลือ ต่อบัญชีผู้ใช้
   qrOrder: { max: 12, windowMs: 10 * MIN }, // ลูกค้าสั่งผ่าน QR ต่อโต๊ะ (ไม่ใช้ IP — ลูกค้าทั้งร้านมักออกเน็ตจาก Wi-Fi เดียวกัน)
 } as const;
 

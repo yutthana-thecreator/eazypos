@@ -5,7 +5,7 @@ import { useActionState } from "react";
 import { loginAction } from "./actions";
 import { makeL, type Lang } from "@/lib/i18n";
 
-export default function LoginForm({ lang, resetDone = false }: { lang: Lang; resetDone?: boolean }) {
+export default function LoginForm({ lang, resetDone = false, support }: { lang: Lang; resetDone?: boolean; support?: React.ReactNode }) {
   const [state, formAction, pending] = useActionState(loginAction, {});
   const L = makeL(lang);
 
@@ -35,6 +35,7 @@ export default function LoginForm({ lang, resetDone = false }: { lang: Lang; res
         <div className="auth-foot">
           {L("ยังไม่มีบัญชี?", "No account yet?")} <Link href="/signup">{L("สมัครใช้ฟรี", "Sign up free")}</Link>
         </div>
+        {support}
       </div>
     </div>
   );

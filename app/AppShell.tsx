@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import {
-  ShoppingCart, Receipt, ChefHat, Package, Boxes, Wallet, ChartColumn, QrCode, Users, Settings, CreditCard, LogOut, Menu, Lock, LockOpen, X,
+  ShoppingCart, Receipt, ChefHat, Package, Boxes, Wallet, ChartColumn, QrCode, Users, Settings, CreditCard, LogOut, Menu, Lock, LockOpen, X, LifeBuoy,
 } from "lucide-react";
 import LanguageToggle from "./LanguageToggle";
 import PinPad from "./PinPad";
@@ -86,6 +86,7 @@ export default function AppShell(p: Props) {
     { href: "/staff", label: L("พนักงาน", "Staff"), icon: <Users size={19} />, cap: "admin" },
     { href: "/settings", label: L("ตั้งค่าร้าน", "Settings"), icon: <Settings size={19} />, cap: "admin" },
     { href: "/billing", label: L("แพ็กเกจ", "Plan"), icon: <CreditCard size={19} />, cap: "admin" },
+    { href: "/help", label: L("ช่วยเหลือ", "Help"), icon: <LifeBuoy size={19} />, cap: "kitchen" }, // ทุกบทบาทเห็น
   ];
   const visible = items.filter((i) => !i.hide && can(p.role, i.cap));
   const current = visible.find((i) => pathname === i.href || pathname.startsWith(i.href + "/"));

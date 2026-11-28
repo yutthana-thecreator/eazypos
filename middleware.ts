@@ -5,7 +5,7 @@ import type { NextRequest } from "next/server";
 // (หน้าเองตรวจสิทธิ์จริงอีกชั้นด้วย requirePage · middleware แค่ส่งคนที่ไม่มีคุกกี้ไป /login ให้เร็ว)
 const PROTECTED_SECTIONS = new Set([
   "pos", "bills", "kitchen", "products", "stock", "accounting", "reports", "tables", "staff",
-  "settings", "billing", "receipt", "suspended", "admin",
+  "settings", "billing", "receipt", "suspended", "admin", "help",
 ]);
 
 export function middleware(req: NextRequest) {
