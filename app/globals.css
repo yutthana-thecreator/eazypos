@@ -164,6 +164,11 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 14px; }
   .side-close { display: grid; place-items: center; flex: none; width: 40px; height: 40px; border: 0; border-radius: 9px; background: rgba(255, 255, 255, 0.1); color: #fff; cursor: pointer; }
   .topbar { display: flex; align-items: center; gap: 10px; position: sticky; top: 0; z-index: 40; background: #14211f; color: #fff; padding: 8px 12px; }
   .topbar .title { font-weight: 600; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .topbar .topbar-who { width: auto; height: 40px; max-width: 42%; padding: 0 10px; display: flex; flex-direction: column; align-items: flex-end; justify-content: center; place-items: initial; line-height: 1.15; text-align: right; font: inherit; }
+  .topbar-who strong { font-size: 14px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .topbar-who span { font-size: 11px; color: #a9bdb9; }
+  .topbar .topbar-who.staff { background: #f6b55c; color: #3a2503; }
+  .topbar-who.staff span { color: #6b4a12; }
   .topbar button { border: 0; background: rgba(255, 255, 255, 0.1); color: #fff; width: 40px; height: 40px; border-radius: 9px; display: grid; place-items: center; cursor: pointer; }
   .main { padding: 14px 12px 40px; }
   .banner { margin: -14px -12px 12px; padding: 8px 12px; }

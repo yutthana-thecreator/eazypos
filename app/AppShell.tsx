@@ -166,6 +166,11 @@ export default function AppShell(p: Props) {
         <div className="topbar no-print">
           <button onClick={() => setOpen(true)} aria-label={L("เมนู", "Menu")}><Menu size={20} /></button>
           <div className="title">{current?.label ?? "EazyPOS"} · {p.shopName}</div>
+          {/* คนที่ใช้งานอยู่ (โหมดพนักงาน = ชื่อพนักงาน) · แตะเพื่อเปิดเมนูเปลี่ยนพนักงาน/ออกจากระบบ */}
+          <button className={`topbar-who${p.staffMode ? " staff" : ""}`} onClick={() => setOpen(true)} aria-label={`${L("ผู้ใช้งาน", "Signed in as")}: ${p.actorName} (${roleLabel[p.role]})`}>
+            <strong>{p.actorName}</strong>
+            <span>{roleLabel[p.role]}</span>
+          </button>
           {pending > 0 && <Link href={p.useKitchen ? "/kitchen" : "/bills"} className="nav-dot" style={{ textDecoration: "none" }}>{pending}</Link>}
         </div>
         <main className="main">
