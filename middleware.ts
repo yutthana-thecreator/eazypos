@@ -13,6 +13,7 @@ export function middleware(req: NextRequest) {
   // ส่ง pathname ให้ layout รู้ว่าอยู่หน้าไหน (ซ่อนเมนูในหน้าลูกค้า/หน้าพิมพ์) — ตั้งทับค่าที่ client ส่งมาเสมอ กันปลอม
   const requestHeaders = new Headers(req.headers);
   requestHeaders.set("x-pathname", pathname);
+  requestHeaders.set("x-method", req.method); // API guard ใช้บันทึก log ตอนแอดมินเข้าจัดการแทน
 
   // API ไม่ redirect — แต่ละเส้นตรวจสิทธิ์เอง (requireApi / isAdmin / โทเคนโต๊ะ)
   if (!pathname.startsWith("/api")) {

@@ -39,7 +39,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   }
 
   const ctx = isAdminArea ? null : await getContext();
-  if (ctx && !ctx.org.suspended) {
+  if (ctx && (!ctx.org.suspended || ctx.impersonatedBy)) {
     const [shops, staff] = await Promise.all([
       ctx.staff ? Promise.resolve([]) : prisma.shop.findMany({ where: { orgId: ctx.org.id }, orderBy: { createdAt: "asc" }, select: { id: true, name: true } }),
       prisma.staff.findMany({ where: { shopId: ctx.shop.id, isActive: true }, orderBy: { name: "asc" }, select: { id: true, name: true, role: true } }),
@@ -64,6 +64,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
             actorName={ctx.actorName}
             staffMode={!!ctx.staff}
             banner={banner}
+            impersonating={ctx.impersonatedBy ? ctx.org.name : null}
           >
             {children}
           </AppShell>

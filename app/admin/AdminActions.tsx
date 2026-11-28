@@ -40,6 +40,13 @@ export function OrgActions({ id, name, suspended, plans }: { id: string; name: s
     if (!r.ok) alert(r.message);
     router.refresh();
   }
+  async function manage() {
+    setBusy(true);
+    const r = await api<{ home: string }>(`/api/admin/orgs/${id}/impersonate`, "POST");
+    setBusy(false);
+    if (!r.ok) return alert(r.message);
+    window.location.href = r.home ?? "/products";
+  }
   function trial() {
     const v = prompt(`ต่อวันทดลองให้ "${name}" กี่วัน?`, "7");
     if (v && Number(v) > 0) post({ action: "extendTrial", days: Number(v) });
@@ -55,6 +62,7 @@ export function OrgActions({ id, name, suspended, plans }: { id: string; name: s
   }
   return (
     <span className="row" style={{ justifyContent: "flex-end", flexWrap: "nowrap", gap: 6 }}>
+      <button className="btn sm" disabled={busy} onClick={manage}>เข้าจัดการร้าน</button>
       <button className="btn ghost sm" disabled={busy} onClick={trial}>ต่อทดลอง</button>
       <button className="btn ghost sm" disabled={busy} onClick={setPlan}>ตั้งแพ็ก</button>
       <button className={`btn sm ${suspended ? "" : "danger ghost"}`} disabled={busy} onClick={suspend}>{suspended ? "ปลดระงับ" : "ระงับ"}</button>

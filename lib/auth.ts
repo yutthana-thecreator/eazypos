@@ -13,6 +13,8 @@ export const SHOP_COOKIE = "ep_shop";
 
 // idle timeout แบบ sliding — หลุดเมื่อไม่มีกิจกรรมเกินช่วงนี้ (หรือปิดเบราว์เซอร์ เพราะ cookie เป็น session cookie)
 const IDLE_MS = 12 * 60 * 60 * 1000; // 12 ชั่วโมง (เครื่องขายเปิดทั้งวัน)
+// แอดมินระบบเข้าจัดการแทนร้าน — สั้น และไม่ต่ออายุอัตโนมัติ
+export const IMPERSONATE_MS = 60 * 60 * 1000; // 1 ชั่วโมง
 // "จดจำเครื่องนี้" — cookie ถาวร + อายุคงที่ 30 วันนับจาก login (ไม่ต่ออายุ ครบแล้ว login ใหม่)
 export const REMEMBER_MS = 30 * 24 * 60 * 60 * 1000;
 // คุกกี้แอดมินระบบ — หมดอายุเอง ต้อง login ใหม่
@@ -62,6 +64,7 @@ export async function createSession(userId: string, remember = false): Promise<v
 }
 
 export async function destroySession(): Promise<void> {
+  // หมายเหตุ: ลบคุกกี้แอดมินด้วย — ออกจากระบบ = ออกทั้งหมด
   const jar = await cookies();
   const token = jar.get(SESSION_COOKIE)?.value;
   if (token) await prisma.session.deleteMany({ where: { token } });
@@ -81,6 +84,12 @@ export const getCurrentUser = cache(async () => {
   });
   if (!session || session.expiresAt < new Date() || !session.user.isActive) return null;
 
+  // เข้าจัดการแทน: ใช้ได้เฉพาะตอนยังมีคุกกี้แอดมินที่ถูกต้อง · ไม่ต่ออายุ (ครบ 1 ชม. ต้องกดเข้าใหม่จากหน้าแอดมิน)
+  if (session.impersonatedBy) {
+    if (!(await isAdmin())) return null;
+    return { ...session.user, sessionToken: token, staffId: session.staffId, impersonatedBy: session.impersonatedBy as string | null };
+  }
+
   // session แบบ "จดจำ" (หมดอายุไกลกว่า idle + 1 ชม.) → อายุคงที่ 30 วัน ไม่ต่อ
   const now = Date.now();
   if (session.expiresAt.getTime() - now <= IDLE_MS + 60 * 60 * 1000) {
@@ -90,7 +99,7 @@ export const getCurrentUser = cache(async () => {
       prisma.session.update({ where: { token }, data: { expiresAt: new Date(target) } }).catch(() => {});
     }
   }
-  return { ...session.user, sessionToken: token, staffId: session.staffId };
+  return { ...session.user, sessionToken: token, staffId: session.staffId, impersonatedBy: null as string | null };
 });
 
 // ---------- โหมดพนักงาน (PIN) ----------
@@ -98,6 +107,27 @@ export const getCurrentUser = cache(async () => {
 /** ตั้ง/ล้างพนักงานที่ใช้เซสชันนี้อยู่ (null = กลับเป็นสิทธิ์เจ้าของ) */
 export async function setSessionStaff(sessionToken: string, staffId: string | null): Promise<void> {
   await prisma.session.update({ where: { token: sessionToken }, data: { staffId } });
+}
+
+/** แอดมินระบบเข้าจัดการแทนร้าน: สร้างเซสชันในนามเจ้าของร้าน โดยไม่ลบคุกกี้แอดมิน */
+export async function createImpersonationSession(userId: string, adminEmail: string): Promise<void> {
+  const jar = await cookies();
+  // ปิดเซสชันเข้าจัดการแทนอันเก่าบนเครื่องนี้ (ถ้ามี) ก่อนเปิดอันใหม่
+  const old = jar.get(SESSION_COOKIE)?.value;
+  if (old) await prisma.session.deleteMany({ where: { token: old, impersonatedBy: { not: null } } });
+  const token = randomBytes(32).toString("hex");
+  await prisma.session.create({ data: { token, userId, expiresAt: new Date(Date.now() + IMPERSONATE_MS), impersonatedBy: adminEmail } });
+  jar.set(SESSION_COOKIE, token, { httpOnly: true, sameSite: "lax", path: "/", secure: process.env.NODE_ENV === "production" });
+  jar.delete(SHOP_COOKIE); // เริ่มที่ร้านแรกของบัญชีนั้นเสมอ (คุกกี้สาขาเดิมเป็นของบัญชีอื่น)
+}
+
+/** จบการเข้าจัดการแทน: ลบเฉพาะเซสชันแบบเข้าจัดการแทน · คุกกี้แอดมินยังอยู่ */
+export async function endImpersonationSession(): Promise<void> {
+  const jar = await cookies();
+  const token = jar.get(SESSION_COOKIE)?.value;
+  if (token) await prisma.session.deleteMany({ where: { token, impersonatedBy: { not: null } } });
+  jar.delete(SESSION_COOKIE);
+  jar.delete(SHOP_COOKIE);
 }
 
 // ================== แอดมินระบบ (env-only, แยกจากบัญชีร้าน) ==================

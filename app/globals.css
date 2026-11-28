@@ -143,6 +143,8 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 14px; }
 .topbar { display: none; }
 .banner { margin: -18px -20px 14px; padding: 8px 20px; font-size: 14px; background: var(--accent-soft); color: #7c3a06; border-bottom: 1px solid #f0d2a3; }
 .banner a { color: inherit; font-weight: 600; }
+.banner.impersonate { background: #fde8e6; color: #8a1c12; border-bottom-color: #f3c4bf; }
+.banner .link-btn { color: inherit; font-weight: 600; }
 
 .lang-toggle { display: inline-flex; border: 1px solid var(--line-strong); border-radius: 999px; overflow: hidden; background: var(--surface); }
 .lang-toggle button { border: 0; background: transparent; padding: 5px 11px; font: inherit; font-size: 13px; cursor: pointer; color: var(--muted); }

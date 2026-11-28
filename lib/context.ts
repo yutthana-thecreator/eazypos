@@ -6,12 +6,13 @@
 //  ไม่อยู่ในโหมดพนักงาน = สิทธิ์เจ้าของ (ทำได้ทุกอย่าง)
 // ============================================================================
 import { cache } from "react";
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { NextResponse } from "next/server";
 import { prisma } from "./db";
 import { getCurrentUser, SHOP_COOKIE } from "./auth";
 import { isActiveSubscription } from "./plans";
+import { logAdmin } from "./adminAudit";
 import { can, homeFor, type Role, type Capability } from "./roles";
 
 export { can, homeFor, CAN, type Role, type Capability } from "./roles";
@@ -30,7 +31,7 @@ export const getContext = cache(async () => {
     });
     if (staff) {
       const role = (["manager", "cashier", "kitchen"].includes(staff.role) ? staff.role : "cashier") as Role;
-      return { user, org, shop: staff.shop, staff: { id: staff.id, name: staff.name, role }, role, actorName: staff.name };
+      return { user, org, shop: staff.shop, staff: { id: staff.id, name: staff.name, role }, role, actorName: staff.name, impersonatedBy: user.impersonatedBy };
     }
     // พนักงานถูกลบ/ปิดใช้ระหว่างที่ยังอยู่ในโหมดพนักงาน → ห้ามตกไปเป็นสิทธิ์เจ้าของ
     // ลบเซสชันของเครื่องนี้ทิ้ง (เจ้าของต้องล็อกอินใหม่) แล้วถือว่าไม่ได้ล็อกอิน
@@ -42,7 +43,9 @@ export const getContext = cache(async () => {
   if (shops.length === 0) return null; // สมัครสร้างร้านแรกให้เสมอ — ไม่ควรเกิด
   const want = (await cookies()).get(SHOP_COOKIE)?.value;
   const shop = shops.find((s) => s.id === want) ?? shops[0];
-  return { user, org, shop, staff: null, role: "owner" as Role, actorName: user.name || user.email };
+  // แอดมินเข้าจัดการแทน: ชื่อผู้ทำรายการในบิล/สต็อก/บัญชี = "แอดมิน (อีเมล)" ไม่ใช่ชื่อเจ้าของร้าน
+  const actorName = user.impersonatedBy ? `แอดมิน (${user.impersonatedBy})` : user.name || user.email;
+  return { user, org, shop, staff: null, role: "owner" as Role, actorName, impersonatedBy: user.impersonatedBy };
 });
 
 export type Ctx = NonNullable<Awaited<ReturnType<typeof getContext>>>;
@@ -54,8 +57,11 @@ export type Ctx = NonNullable<Awaited<ReturnType<typeof getContext>>>;
 export async function requirePage(cap?: Capability, opts: { allowInactive?: boolean } = {}): Promise<Ctx> {
   const ctx = await getContext();
   if (!ctx) redirect("/login");
-  if (ctx.org.suspended) redirect("/suspended");
-  if (!opts.allowInactive && !isActiveSubscription(ctx.org)) redirect("/billing");
+  // แอดมินเข้าจัดการแทน: เข้าได้แม้ร้านถูกระงับหรือแพ็กหมดอายุ (เช่น ตั้งร้านให้ลูกค้าก่อนจ่าย)
+  if (!ctx.impersonatedBy) {
+    if (ctx.org.suspended) redirect("/suspended");
+    if (!opts.allowInactive && !isActiveSubscription(ctx.org)) redirect("/billing");
+  }
   if (cap && !can(ctx.role, cap)) redirect(homeFor(ctx.role));
   return ctx;
 }
@@ -75,6 +81,16 @@ export function apiError(message: string, status = 400, code?: string): NextResp
 export async function requireApi(cap?: Capability, opts: { allowInactive?: boolean } = {}): Promise<ApiGuard> {
   const ctx = await getContext();
   if (!ctx) return { error: apiError("กรุณาเข้าสู่ระบบ", 401, "unauthenticated") };
+  if (ctx.impersonatedBy) {
+    // แอดมินเข้าจัดการแทน → บันทึกทุกคำขอที่แก้ข้อมูล (ไม่บันทึก GET) · ข้ามการเช็คระงับ/แพ็กหมดอายุ
+    const h = await headers();
+    const method = h.get("x-method") ?? "";
+    if (method && method !== "GET" && method !== "HEAD") {
+      await logAdmin({ adminEmail: ctx.impersonatedBy, orgId: ctx.org.id, orgName: ctx.org.name, action: "api", method, path: h.get("x-pathname") ?? undefined });
+    }
+    if (cap && !can(ctx.role, cap)) return { error: apiError("สิทธิ์ของผู้ใช้นี้ไม่พอสำหรับการทำรายการนี้", 403, "forbidden_role") };
+    return { ctx };
+  }
   if (ctx.org.suspended) return { error: apiError("บัญชีถูกระงับการใช้งาน — กรุณาติดต่อผู้ดูแลระบบ", 403, "suspended") };
   if (!opts.allowInactive && !isActiveSubscription(ctx.org)) {
     const reason = ctx.org.planStatus === "trialing" ? "ช่วงทดลองใช้หมดอายุแล้ว" : "แพ็กเกจหมดอายุ";

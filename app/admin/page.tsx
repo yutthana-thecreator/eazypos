@@ -1,7 +1,7 @@
 import { redirect } from "next/navigation";
 import { prisma } from "@/lib/db";
 import { isAdmin } from "@/lib/auth";
-import { bkkDate } from "@/lib/dates";
+import { bkkDate, bkkDateTime } from "@/lib/dates";
 import { fmtBaht } from "@/lib/money";
 import { daysLeft, getPlan, PLANS, PLAN_IDS, subscriptionState } from "@/lib/plans";
 import { platformPromptpayId, validPromptpayId } from "@/lib/promptpay";
@@ -14,7 +14,7 @@ export const dynamic = "force-dynamic";
 export default async function AdminPage() {
   if (!(await isAdmin())) redirect("/login");
 
-  const [pending, orgs, lastPaid] = await Promise.all([
+  const [pending, orgs, lastPaid, audit] = await Promise.all([
     prisma.paymentRequest.findMany({ where: { status: "pending" }, include: { organization: true }, orderBy: { createdAt: "asc" } }),
     prisma.organization.findMany({
       orderBy: { createdAt: "desc" },
@@ -23,6 +23,7 @@ export default async function AdminPage() {
     }),
     // บิลที่รับเงินล่าสุดของแต่ละร้าน → ดูว่าร้านไหนยังใช้งานอยู่
     prisma.order.groupBy({ by: ["shopId"], where: { status: "paid" }, _max: { paidAt: true }, _count: { _all: true } }),
+    prisma.adminAuditLog.findMany({ orderBy: { createdAt: "desc" }, take: 50 }),
   ]);
   const lastByShop = new Map(lastPaid.map((r) => [r.shopId, r]));
   const stateLabel = { trialing: "ทดลองใช้", active: "ใช้งาน", grace: "ผ่อนผัน", expired: "หมดอายุ" } as const;
@@ -100,6 +101,27 @@ export default async function AdminPage() {
             </tbody>
           </table>
         </div>
+      </div>
+      <div className="card" style={{ marginTop: 14 }}>
+        <h2>บันทึกการเข้าจัดการร้าน (50 รายการล่าสุด)</h2>
+        <p className="muted small">กด &quot;เข้าจัดการร้าน&quot; = เข้าระบบในสิทธิ์เจ้าของร้านนั้น 1 ชม. ตั้งเมนู/ร้าน/พนักงาน/โต๊ะแทนได้ · บันทึกทุกการแก้ไข</p>
+        {audit.length === 0 ? <div className="muted">ยังไม่มีรายการ</div> : (
+          <div className="table-scroll">
+            <table className="tbl">
+              <thead><tr><th>เวลา</th><th>ร้าน</th><th>การกระทำ</th><th>รายละเอียด</th></tr></thead>
+              <tbody>
+                {audit.map((a) => (
+                  <tr key={a.id}>
+                    <td className="small nowrap">{bkkDateTime(a.createdAt)}</td>
+                    <td>{a.orgName}</td>
+                    <td>{a.action === "impersonate_start" ? "เริ่มเข้าจัดการ" : a.action === "impersonate_end" ? "กลับหน้าแอดมิน" : "แก้ข้อมูล"}</td>
+                    <td className="small">{[a.method, a.path].filter(Boolean).join(" ")}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
       </div>
     </div>
   );

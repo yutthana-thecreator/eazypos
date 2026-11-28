@@ -25,6 +25,8 @@ type Props = {
   actorName: string;
   staffMode: boolean;
   banner: string | null;
+  /** ชื่อร้านที่แอดมินระบบกำลังเข้าจัดการแทน (null = ไม่ได้เข้าจัดการแทน) */
+  impersonating: string | null;
   children: React.ReactNode;
 };
 
@@ -69,6 +71,11 @@ export default function AppShell(p: Props) {
   async function switchShop(id: string) {
     const r = await api("/api/shops/switch", "POST", { shopId: id });
     if (r.ok) window.location.href = "/pos";
+  }
+
+  async function backToAdmin() {
+    await api("/api/admin/impersonate/stop", "POST");
+    window.location.href = "/admin";
   }
 
   async function logout() {
@@ -121,7 +128,11 @@ export default function AppShell(p: Props) {
           {p.staffMode && p.staffList.length > 1 && (
             <button className="side-btn" onClick={() => setModal("enter")}><Users size={16} /> {L("เปลี่ยนพนักงาน", "Switch staff")}</button>
           )}
-          {!p.staffMode && <button className="side-btn" onClick={logout}><LogOut size={16} /> {L("ออกจากระบบ", "Log out")}</button>}
+          {p.impersonating ? (
+            <button className="side-btn" onClick={backToAdmin}><LogOut size={16} /> {L("กลับหน้าแอดมิน", "Back to admin")}</button>
+          ) : (
+            !p.staffMode && <button className="side-btn" onClick={logout}><LogOut size={16} /> {L("ออกจากระบบ", "Log out")}</button>
+          )}
           <LanguageToggle lang={p.lang} />
         </div>
       </aside>
@@ -132,6 +143,12 @@ export default function AppShell(p: Props) {
           {pending > 0 && <Link href={p.useKitchen ? "/kitchen" : "/bills"} className="nav-dot" style={{ textDecoration: "none" }}>{pending}</Link>}
         </div>
         <main className="main">
+          {p.impersonating && (
+            <div className="banner impersonate no-print">
+              {L(`ผู้ดูแลระบบกำลังจัดการแทนร้าน "${p.impersonating}" — ทุกการแก้ไขถูกบันทึก · หมดเวลาใน 1 ชม.`, `Admin is managing "${p.impersonating}" — every change is logged · expires in 1 hour`)}{" "}
+              <button className="link-btn" onClick={backToAdmin}>{L("กลับหน้าแอดมิน", "Back to admin")}</button>
+            </div>
+          )}
           {p.banner && can(p.role, "admin") && (
             <div className="banner no-print">{p.banner} · <Link href="/billing">{L("ดูแพ็กเกจ", "View plan")}</Link></div>
           )}

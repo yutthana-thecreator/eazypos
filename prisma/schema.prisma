@@ -73,6 +73,8 @@ model Session {
   // โหมดพนักงาน: id ของ Staff ที่ใช้เครื่องนี้อยู่ (null = สิทธิ์เจ้าของ)
   // เก็บฝั่งเซิร์ฟเวอร์ ไม่ใช่ cookie แยก — ลบ cookie ในเบราว์เซอร์ = หลุดออกจากระบบ ไม่ใช่ได้สิทธิ์เจ้าของ
   staffId   String?
+  // ไม่ว่าง = แอดมินระบบเข้าจัดการแทนร้าน (เก็บอีเมลแอดมิน) · อายุ 1 ชม. ไม่ต่อ · ใช้ได้เฉพาะตอนมีคุกกี้แอดมินที่ถูกต้อง
+  impersonatedBy String?
   user      AppUser  @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId])
@@ -302,4 +304,19 @@ model AccountEntry {
   shop      Shop     @relation(fields: [shopId], references: [id], onDelete: Cascade)
 
   @@index([shopId, date])
+}
+
+// ---------- log การกระทำของแอดมินระบบในร้านลูกค้า (ไม่ผูก FK — ลบร้านแล้ว log ยังอยู่) ----------
+model AdminAuditLog {
+  id         String   @id @default(cuid())
+  createdAt  DateTime @default(now())
+  adminEmail String
+  orgId      String
+  orgName    String
+  action     String // impersonate_start | impersonate_end | api
+  method     String?
+  path       String?
+
+  @@index([createdAt])
+  @@index([orgId])
 }
