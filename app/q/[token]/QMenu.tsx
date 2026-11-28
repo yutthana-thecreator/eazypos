@@ -7,7 +7,7 @@ import { makeL, pickName, type Lang } from "@/lib/i18n";
 import { fmtBaht, round2 } from "@/lib/money";
 import { orderNo } from "@/lib/orderDto";
 
-type Product = { id: string; name: string; nameEn: string; price: number; categoryId: string | null; soldOut: boolean };
+type Product = { id: string; name: string; nameEn: string; price: number; categoryId: string | null; soldOut: boolean; img: string | null };
 type Status = { id: string; number: number; status: string; kitchenStatus: string; total: number; items: { name: string; nameEn: string; qty: number }[] };
 type Props = { lang: Lang; token: string; shopName: string; tableName: string; categories: { id: string; name: string; nameEn: string }[]; products: Product[] };
 
@@ -115,7 +115,8 @@ export default function QMenu({ lang, token, shopName, tableName, categories, pr
           {g.items.map((p) => {
             const qty = cart[p.id] ?? 0;
             return (
-              <div className="q-item" key={p.id} style={p.soldOut ? { opacity: 0.5 } : undefined}>
+              <div className={`q-item${p.img ? " has-img" : ""}`} key={p.id} style={p.soldOut ? { opacity: 0.5 } : undefined}>
+                {p.img && <img src={p.img} alt="" className="q-img" loading="lazy" />}
                 <div>
                   <div className="nm">{pickName(p, lang)}</div>
                   <div className="pr num">{fmtBaht(p.price)}</div>

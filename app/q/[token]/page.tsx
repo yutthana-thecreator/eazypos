@@ -3,6 +3,7 @@ import { prisma } from "@/lib/db";
 import { makeL } from "@/lib/i18n";
 import { getLang } from "@/lib/i18n-server";
 import { tableByToken } from "@/lib/qr";
+import { productImageUrl } from "@/lib/productImage";
 import QMenu from "./QMenu";
 
 export const dynamic = "force-dynamic";
@@ -30,8 +31,8 @@ export default async function QPage({ params }: { params: Promise<{ token: strin
     prisma.product.findMany({
       where: { shopId: shop.id, active: true, showOnQr: true },
       orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
-      select: { id: true, name: true, nameEn: true, price: true, categoryId: true, soldOut: true },
+      select: { id: true, name: true, nameEn: true, price: true, categoryId: true, soldOut: true, imageAt: true },
     }),
   ]);
-  return <QMenu lang={lang} token={token} shopName={shop.name} tableName={table.name} categories={categories} products={products} />;
+  return <QMenu lang={lang} token={token} shopName={shop.name} tableName={table.name} categories={categories} products={products.map(({ imageAt, ...p }) => ({ ...p, img: productImageUrl(p.id, imageAt) }))} />;
 }

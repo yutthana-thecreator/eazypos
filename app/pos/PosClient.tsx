@@ -10,7 +10,7 @@ import { makeL, pickName, type Lang } from "@/lib/i18n";
 import { fmtBaht, round2 } from "@/lib/money";
 import { orderNo } from "@/lib/orderDto";
 
-type Product = { id: string; name: string; nameEn: string; price: number; categoryId: string | null; barcode: string | null; soldOut: boolean };
+type Product = { id: string; name: string; nameEn: string; price: number; categoryId: string | null; barcode: string | null; soldOut: boolean; img: string | null };
 type Line = { key: string; productId?: string; name: string; nameEn: string; price: number; qty: number; note: string };
 type Done = { orderId: string; number: number; total: number; change: number | null; paid: boolean };
 
@@ -179,8 +179,9 @@ export default function PosClient({ lang, shop, categories, products: initial, t
           ) : (
             <div className="grid-items">
               {shown.map((p) => (
-                <button key={p.id} className={`item-btn${p.soldOut ? " sold-out" : ""}`} onClick={() => tap(p)} disabled={p.soldOut && !soldOutMode}>
+                <button key={p.id} className={`item-btn${p.soldOut ? " sold-out" : ""}${p.img ? " has-img" : ""}`} onClick={() => tap(p)} disabled={p.soldOut && !soldOutMode}>
                   {!!qtyOf.get(p.id) && <span className="qty-pill">{qtyOf.get(p.id)}</span>}
+                  {p.img && <img src={p.img} alt="" className="item-img" loading="lazy" draggable={false} />}
                   <span className="nm">{pickName(p, lang)}</span>
                   <span className="row between">
                     <span className="pr num">{fmtBaht(p.price)}</span>
@@ -199,6 +200,7 @@ export default function PosClient({ lang, shop, categories, products: initial, t
           )}
         </div>
 
+        {cartOpen && <div className="cart-back no-print" onClick={() => setCartOpen(false)} aria-hidden="true" />}
         <aside className={`cart${cartOpen ? " open" : ""}`} aria-label={L("ตะกร้า", "Cart")}>
           <div className="cart-head">
             <h2>{L("รายการขาย", "Current sale")} {count > 0 && <span className="badge brand">{count}</span>}</h2>

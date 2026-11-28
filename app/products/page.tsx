@@ -1,6 +1,7 @@
 import { prisma } from "@/lib/db";
 import { requirePage } from "@/lib/context";
 import { getLang } from "@/lib/i18n-server";
+import { productImageUrl } from "@/lib/productImage";
 import ProductsClient from "./ProductsClient";
 
 export const dynamic = "force-dynamic";
@@ -14,7 +15,7 @@ export default async function ProductsPage({ searchParams }: { searchParams: Pro
       where: { shopId: shop.id },
       orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
       select: {
-        id: true, name: true, nameEn: true, price: true, cost: true, barcode: true, categoryId: true, active: true, showOnQr: true, soldOut: true,
+        id: true, name: true, nameEn: true, price: true, cost: true, barcode: true, categoryId: true, active: true, showOnQr: true, soldOut: true, imageAt: true,
         stockLinks: { select: { qtyPerSale: true, stockItem: { select: { name: true, qty: true, unit: true } } } },
       },
     }),
@@ -26,7 +27,7 @@ export default async function ProductsPage({ searchParams }: { searchParams: Pro
       qrOrdering={shop.qrOrdering}
       welcome={(await searchParams).welcome === "1"}
       categories={categories}
-      products={products.map((p) => ({ ...p, stock: p.stockLinks.map((l) => ({ name: l.stockItem.name, qty: l.stockItem.qty, unit: l.stockItem.unit, per: l.qtyPerSale })) }))}
+      products={products.map(({ imageAt, stockLinks, ...p }) => ({ ...p, img: productImageUrl(p.id, imageAt), stock: stockLinks.map((l) => ({ name: l.stockItem.name, qty: l.stockItem.qty, unit: l.stockItem.unit, per: l.qtyPerSale })) }))}
     />
   );
 }

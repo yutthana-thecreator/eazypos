@@ -3,20 +3,25 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
-import { Pencil, Plus, Trash2 } from "lucide-react";
+import { ImagePlus, Pencil, Plus, Trash2 } from "lucide-react";
 import { api } from "@/lib/client";
+import { shrinkImage } from "@/lib/imageResize";
 import { makeL, type Lang } from "@/lib/i18n";
 import { fmtBaht } from "@/lib/money";
 
 type Category = { id: string; name: string; nameEn: string };
 type Product = {
   id: string; name: string; nameEn: string; price: number; cost: number; barcode: string | null; categoryId: string | null;
-  active: boolean; showOnQr: boolean; soldOut: boolean;
+  active: boolean; showOnQr: boolean; soldOut: boolean; img: string | null;
   stock: { name: string; qty: number; unit: string; per: number }[];
 };
-type Form = { id?: string; name: string; nameEn: string; price: string; cost: string; barcode: string; categoryId: string; active: boolean; showOnQr: boolean; trackStock: boolean; stockQty: string; hasStock: boolean };
+type Form = {
+  id?: string; name: string; nameEn: string; price: string; cost: string; barcode: string; categoryId: string; active: boolean; showOnQr: boolean; trackStock: boolean; stockQty: string; hasStock: boolean;
+  /** รูปเดิมบนเซิร์ฟเวอร์ · newImg = รูปใหม่ที่ย่อแล้ว (ยังไม่อัปโหลด) · removeImg = กดลบรูปเดิม */
+  img: string | null; newImg: Blob | null; preview: string | null; removeImg: boolean;
+};
 
-const blank = (categoryId = ""): Form => ({ name: "", nameEn: "", price: "", cost: "", barcode: "", categoryId, active: true, showOnQr: true, trackStock: false, stockQty: "", hasStock: false });
+const blank = (categoryId = ""): Form => ({ name: "", nameEn: "", price: "", cost: "", barcode: "", categoryId, active: true, showOnQr: true, trackStock: false, stockQty: "", hasStock: false, img: null, newImg: null, preview: null, removeImg: false });
 
 export default function ProductsClient({ lang, retail, qrOrdering, welcome, categories, products }: { lang: Lang; retail: boolean; qrOrdering: boolean; welcome: boolean; categories: Category[]; products: Product[] }) {
   const L = makeL(lang);
@@ -26,6 +31,7 @@ export default function ProductsClient({ lang, retail, qrOrdering, welcome, cate
   const [q, setQ] = useState("");
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
+  const [imgBusy, setImgBusy] = useState(false);
 
   const groups = useMemo(() => {
     const s = q.trim().toLowerCase();
@@ -41,7 +47,45 @@ export default function ProductsClient({ lang, retail, qrOrdering, welcome, cate
     setForm({
       id: p.id, name: p.name, nameEn: p.nameEn, price: String(p.price), cost: p.cost ? String(p.cost) : "", barcode: p.barcode ?? "", categoryId: p.categoryId ?? "",
       active: p.active, showOnQr: p.showOnQr, trackStock: p.stock.length > 0, stockQty: "", hasStock: p.stock.length > 0,
+      img: p.img, newImg: null, preview: null, removeImg: false,
     });
+  }
+
+  function closeForm() {
+    if (form?.preview) URL.revokeObjectURL(form.preview);
+    setForm(null);
+  }
+
+  async function pickImage(file: File | undefined) {
+    if (!file || !form) return;
+    setErr("");
+    setImgBusy(true);
+    const small = await shrinkImage(file);
+    setImgBusy(false);
+    if (!small) return setErr(L("อ่านไฟล์รูปนี้ไม่ได้ ลองรูป JPG หรือ PNG", "Could not read this image — try a JPG or PNG"));
+    setForm((f) => {
+      if (!f) return f;
+      if (f.preview) URL.revokeObjectURL(f.preview);
+      return { ...f, newImg: small, preview: URL.createObjectURL(small), removeImg: false };
+    });
+  }
+
+  function dropImage() {
+    setForm((f) => {
+      if (!f) return f;
+      if (f.preview) URL.revokeObjectURL(f.preview);
+      return { ...f, newImg: null, preview: null, removeImg: !!f.img };
+    });
+  }
+
+  async function uploadImage(id: string, blob: Blob): Promise<string | null> {
+    try {
+      const res = await fetch(`/api/products/${id}/image`, { method: "PUT", headers: { "Content-Type": blob.type }, body: blob, cache: "no-store" });
+      const j = (await res.json().catch(() => ({}))) as { ok?: boolean; message?: string };
+      return res.ok && j.ok !== false ? null : j.message ?? `HTTP ${res.status}`;
+    } catch {
+      return L("อัปโหลดรูปไม่สำเร็จ ตรวจอินเทอร์เน็ตแล้วลองใหม่", "Image upload failed — check the connection and try again");
+    }
   }
 
   async function save(e: React.FormEvent) {
@@ -54,10 +98,26 @@ export default function ProductsClient({ lang, retail, qrOrdering, welcome, cate
       active: form.active, showOnQr: form.showOnQr,
       ...(form.trackStock && !form.hasStock ? { trackStock: true, stockQty: form.stockQty || 0 } : {}),
     };
-    const r = form.id ? await api(`/api/products/${form.id}`, "PATCH", body) : await api("/api/products", "POST", body);
+    const r = form.id ? await api(`/api/products/${form.id}`, "PATCH", body) : await api<{ id: string }>("/api/products", "POST", body);
+    if (!r.ok) {
+      setBusy(false);
+      return setErr(r.message ?? "error");
+    }
+    const id = form.id ?? (r as { id?: string }).id;
+    let imgErr: string | null = null;
+    if (id && form.newImg) imgErr = await uploadImage(id, form.newImg);
+    else if (id && form.removeImg) {
+      const d = await api(`/api/products/${id}/image`, "DELETE");
+      if (!d.ok) imgErr = d.message ?? "error";
+    }
     setBusy(false);
-    if (!r.ok) return setErr(r.message ?? "error");
-    setForm(null);
+    if (imgErr) {
+      // บันทึกสินค้าแล้ว แต่รูปไม่ผ่าน → ค้างฟอร์มไว้ (เป็นโหมดแก้ไข) ให้กดบันทึกซ้ำได้โดยไม่สร้างสินค้าซ้ำ
+      setForm((f) => (f ? { ...f, id, hasStock: f.hasStock || f.trackStock } : f));
+      router.refresh();
+      return setErr(L("บันทึกสินค้าแล้ว แต่รูปยังไม่ขึ้น: ", "Product saved, but the image failed: ") + imgErr);
+    }
+    closeForm();
     router.refresh();
   }
 
@@ -127,7 +187,12 @@ export default function ProductsClient({ lang, retail, qrOrdering, welcome, cate
                     <tbody>
                       {g.items.map((p) => (
                         <tr key={p.id} style={p.active ? undefined : { opacity: 0.55 }}>
-                          <td><b>{p.name}</b>{p.nameEn && <div className="muted small">{p.nameEn}</div>}</td>
+                          <td>
+                            <div className="prod-cell">
+                              {p.img ? <img src={p.img} alt="" className="prod-thumb" loading="lazy" /> : <span className="prod-thumb empty" aria-hidden="true" />}
+                              <div><b>{p.name}</b>{p.nameEn && <div className="muted small">{p.nameEn}</div>}</div>
+                            </div>
+                          </td>
                           <td className="right num">{fmtBaht(p.price)}</td>
                           <td className="right num muted">{p.cost ? fmtBaht(p.cost) : "-"}</td>
                           {retail && <td className="small">{p.barcode ?? "-"}</td>}
@@ -159,6 +224,24 @@ export default function ProductsClient({ lang, retail, qrOrdering, welcome, cate
         <div className="modal-back">
           <form className="modal wide" onSubmit={save}>
             <h2>{form.id ? L("แก้ไขสินค้า", "Edit product") : L("เพิ่มสินค้า", "Add product")}</h2>
+            <div className="img-field">
+              {(() => {
+                const shown = form.preview ?? (form.removeImg ? null : form.img);
+                return (
+                  <>
+                    <label className="img-pick" aria-label={L("เลือกรูปสินค้า", "Choose product photo")}>
+                      {shown ? <img src={shown} alt="" /> : <span className="img-ph"><ImagePlus size={26} /><span>{imgBusy ? L("กำลังย่อรูป...", "Resizing...") : L("ใส่รูป", "Add photo")}</span></span>}
+                      <input type="file" accept="image/*" onChange={(e) => { pickImage(e.target.files?.[0]); e.target.value = ""; }} disabled={imgBusy || busy} />
+                    </label>
+                    <div className="muted small">
+                      {L("รูปสินค้า (ไม่บังคับ) — แสดงบนหน้าขาย" + (qrOrdering ? "และเมนู QR" : ""), "Photo (optional) — shown on the sell screen" + (qrOrdering ? " and QR menu" : ""))}
+                      <br />{L("ถ่ายจากมือถือหรือเลือกไฟล์ได้ ระบบย่อรูปให้อัตโนมัติ", "Take a photo or pick a file — it is resized automatically")}
+                      {shown && <div style={{ marginTop: 6 }}><button type="button" className="link-btn" onClick={dropImage}>{L("ลบรูป", "Remove photo")}</button></div>}
+                    </div>
+                  </>
+                );
+              })()}
+            </div>
             <div className="form-grid two">
               <div>
                 <label htmlFor="pname">{L("ชื่อ (ไทย)", "Name (Thai)")}</label>
@@ -207,8 +290,8 @@ export default function ProductsClient({ lang, retail, qrOrdering, welcome, cate
             </div>
             {err && <div className="alert error" style={{ marginTop: 10 }}>{err}</div>}
             <div className="modal-actions">
-              <button type="button" className="btn ghost" onClick={() => setForm(null)}>{L("ยกเลิก", "Cancel")}</button>
-              <button className="btn" disabled={busy}>{busy ? "..." : L("บันทึก", "Save")}</button>
+              <button type="button" className="btn ghost" onClick={closeForm}>{L("ยกเลิก", "Cancel")}</button>
+              <button className="btn" disabled={busy || imgBusy}>{busy ? "..." : L("บันทึก", "Save")}</button>
             </div>
           </form>
         </div>

@@ -3,6 +3,7 @@ import { requirePage } from "@/lib/context";
 import { can } from "@/lib/roles";
 import { getLang } from "@/lib/i18n-server";
 import { validPromptpayId } from "@/lib/promptpay";
+import { productImageUrl } from "@/lib/productImage";
 import PosClient from "./PosClient";
 
 export const dynamic = "force-dynamic";
@@ -15,7 +16,7 @@ export default async function PosPage() {
     prisma.product.findMany({
       where: { shopId: shop.id, active: true },
       orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
-      select: { id: true, name: true, nameEn: true, price: true, categoryId: true, barcode: true, soldOut: true },
+      select: { id: true, name: true, nameEn: true, price: true, categoryId: true, barcode: true, soldOut: true, imageAt: true },
     }),
     prisma.diningTable.findMany({ where: { shopId: shop.id, active: true }, orderBy: { sortOrder: "asc" }, select: { id: true, name: true } }),
   ]);
@@ -24,7 +25,7 @@ export default async function PosPage() {
       lang={await getLang()}
       shop={{ shopType: shop.shopType, useKitchen: shop.useKitchen, hasPromptpay: validPromptpayId(shop.promptpayId) }}
       categories={categories}
-      products={products}
+      products={products.map(({ imageAt, ...p }) => ({ ...p, img: productImageUrl(p.id, imageAt) }))}
       tables={tables}
       canManage={can(ctx.role, "manage")}
     />

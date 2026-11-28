@@ -160,14 +160,28 @@ model Product {
   showOnQr   Boolean        @default(true) // false = ขายได้ที่หน้าร้าน แต่ลูกค้าไม่เห็นในเมนู QR
   soldOut    Boolean        @default(false) // หมดชั่วคราว
   sortOrder  Int            @default(0)
+  imageAt    DateTime? // เวลาที่ใส่รูปล่าสุด · null = ไม่มีรูป (ใช้เป็นเลขเวอร์ชันใน URL รูปด้วย)
   createdAt  DateTime       @default(now())
   updatedAt  DateTime       @updatedAt
   shop       Shop           @relation(fields: [shopId], references: [id], onDelete: Cascade)
   category   Category?      @relation(fields: [categoryId], references: [id], onDelete: SetNull)
   stockLinks ProductStock[]
+  image      ProductImage?
 
   @@unique([shopId, barcode])
   @@index([shopId, sortOrder])
+}
+
+// รูปสินค้า (ย่อแล้วจากเครื่องผู้ใช้ ~20–60KB) แยกตารางไม่ให้ query รายการสินค้าหนัก
+model ProductImage {
+  productId String   @id
+  shopId    String
+  mime      String // image/webp | image/jpeg | image/png เท่านั้น
+  data      Bytes
+  updatedAt DateTime @updatedAt
+  product   Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@index([shopId])
 }
 
 // ---------- สต็อก ----------

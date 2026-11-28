@@ -2,9 +2,9 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
-  ShoppingCart, Receipt, ChefHat, Package, Boxes, Wallet, ChartColumn, QrCode, Users, Settings, CreditCard, LogOut, Menu, Lock, LockOpen,
+  ShoppingCart, Receipt, ChefHat, Package, Boxes, Wallet, ChartColumn, QrCode, Users, Settings, CreditCard, LogOut, Menu, Lock, LockOpen, X,
 } from "lucide-react";
 import LanguageToggle from "./LanguageToggle";
 import PinPad from "./PinPad";
@@ -52,6 +52,28 @@ export default function AppShell(p: Props) {
 
   useEffect(() => setOpen(false), [pathname]);
 
+  // มือถือ: เมนูเปิดอยู่ → กด Esc ปิด + ล็อกไม่ให้หน้าหลังเลื่อน
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setOpen(false); };
+    window.addEventListener("keydown", onKey);
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => { window.removeEventListener("keydown", onKey); document.body.style.overflow = prev; };
+  }, [open]);
+
+  // ปัดซ้ายบนเมนูหรือพื้นหลังมืด → ปิดเมนู (ปัดแนวตั้งยังเลื่อนรายการเมนูได้ตามปกติ)
+  const swipe = useRef<{ x: number; y: number } | null>(null);
+  const onTouchStart = (e: React.TouchEvent) => { const t = e.touches[0]; swipe.current = { x: t.clientX, y: t.clientY }; };
+  const onTouchEnd = (e: React.TouchEvent) => {
+    const s = swipe.current;
+    swipe.current = null;
+    if (!s) return;
+    const t = e.changedTouches[0];
+    const dx = t.clientX - s.x;
+    if (dx < -50 && Math.abs(dx) > Math.abs(t.clientY - s.y)) setOpen(false);
+  };
+
   const items: { href: string; label: string; icon: React.ReactNode; cap: Capability; dot?: number; hide?: boolean }[] = [
     { href: "/pos", label: L("ขาย", "Sell"), icon: <ShoppingCart size={19} />, cap: "sell" },
     { href: "/bills", label: L("บิล", "Bills"), icon: <Receipt size={19} />, cap: "sell", dot: p.useKitchen ? 0 : pending },
@@ -93,11 +115,15 @@ export default function AppShell(p: Props) {
 
   return (
     <div className="shell">
-      <aside className={`side no-print${open ? " open" : ""}`} onClick={(e) => { if (e.target === e.currentTarget) setOpen(false); }}>
-        <Link href="/pos" className="logo">
-          <span className="logo-mark">E</span>
-          <span>Eazy<b>POS</b></span>
-        </Link>
+      {open && <div className="side-back no-print" onClick={() => setOpen(false)} onTouchStart={onTouchStart} onTouchEnd={onTouchEnd} aria-hidden="true" />}
+      <aside className={`side no-print${open ? " open" : ""}`} onTouchStart={onTouchStart} onTouchEnd={onTouchEnd}>
+        <div className="side-top">
+          <Link href="/pos" className="logo" onClick={() => setOpen(false)}>
+            <span className="logo-mark">E</span>
+            <span>Eazy<b>POS</b></span>
+          </Link>
+          <button className="side-close" onClick={() => setOpen(false)} aria-label={L("ปิดเมนู", "Close menu")}><X size={20} /></button>
+        </div>
         <div className="side-shop">
           <strong>{p.shopName}</strong>
           {p.shops.length > 1 && (
@@ -107,7 +133,7 @@ export default function AppShell(p: Props) {
           )}
         </div>
         {visible.map((i) => (
-          <Link key={i.href} href={i.href} className="nav-link" aria-current={current?.href === i.href ? "page" : undefined}>
+          <Link key={i.href} href={i.href} className="nav-link" aria-current={current?.href === i.href ? "page" : undefined} onClick={() => setOpen(false)}>
             {i.icon}
             <span>{i.label}</span>
             {!!i.dot && <span className="nav-dot">{i.dot}</span>}
