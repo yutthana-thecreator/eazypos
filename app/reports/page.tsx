@@ -27,7 +27,8 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
     m === "cash" ? L("เงินสด", "Cash") : m === "promptpay" ? "PromptPay" : m === "transfer" ? L("โอน", "Transfer") : m === "card" ? L("บัตร", "Card") : m;
   const maxDay = Math.max(1, ...r.byDay.map((d) => d.total));
   const maxHour = Math.max(1, ...r.byHour.map((h) => h.total));
-  const maxItem = Math.max(1, ...r.topItems.map((i) => i.amount));
+  const maxStaff = Math.max(1, ...r.byStaff.map((s) => s.total));
+  const maxItem =Math.max(1, ...r.topItems.map((i) => i.amount));
   const top = r.topItems.slice(0, 30);
 
   return (
@@ -74,6 +75,26 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
                 ))}
               </tbody>
             </table>
+          </div>
+
+          <div className="card">
+            <h2>{L("ยอดขายแยกตามพนักงาน", "Sales by staff")}</h2>
+            <div className="table-scroll">
+              <table className="tbl">
+                <thead><tr><th>{L("พนักงาน", "Staff")}</th><th className="right">{L("บิล", "Bills")}</th><th className="right">{L("ส่วนลด", "Discount")}</th><th className="right">{L("ยอดสุทธิ", "Net")}</th></tr></thead>
+                <tbody>
+                  {r.byStaff.map((s) => (
+                    <tr key={s.name || "-"}>
+                      <td>{s.name || <span className="muted">{L("ไม่ระบุ", "Unknown")}</span>}<div className="bar-track" style={{ marginTop: 3 }}><div className="bar" style={{ width: `${(s.total / maxStaff) * 100}%`, height: 5 }} /></div></td>
+                      <td className="right num">{s.orders.toLocaleString("th-TH")}</td>
+                      <td className="right num muted">{s.discount ? fmtBaht(s.discount) : "-"}</td>
+                      <td className="right num"><b>{fmtBaht(s.total)}</b></td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            <p className="muted small" style={{ margin: "8px 0 0" }}>{L("นับตามคนที่เปิดบิล (โหมดพนักงานใช้ชื่อพนักงาน ไม่เข้าโหมดใช้ชื่อเจ้าของ · ออเดอร์ QR ใช้ชื่อคนกดรับ)", "Counted by who opened the bill (staff mode uses the staff name, otherwise the owner · QR orders use whoever accepted them)")}</p>
           </div>
 
           <div className="card">

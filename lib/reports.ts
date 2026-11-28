@@ -13,6 +13,8 @@ export type SalesReport = {
   byMethod: { method: string; orders: number; total: number }[];
   byDay: { date: string; orders: number; total: number }[];
   byHour: { hour: number; orders: number; total: number }[];
+  /** แยกตามคนเปิดบิล (Order.staffName) · "" = ไม่ระบุ */
+  byStaff: { name: string; orders: number; discount: number; total: number }[];
   topItems: { name: string; qty: number; amount: number; cost: number }[];
   voids: { orders: number; amount: number };
   /** ต้นทุนสินค้าที่ขาย (จากต้นทุนต่อหน่วยที่ตั้งไว้ในสินค้า) */
@@ -24,7 +26,7 @@ const n = (v: unknown) => round2(Number(v ?? 0));
 export async function salesReport(shopId: string, from: string, to: string): Promise<SalesReport> {
   const paid = { shopId, status: "paid", paidDate: { gte: from, lte: to } };
 
-  const [agg, byMethod, byDay, byHour, topItems, voids] = await Promise.all([
+  const [agg, byMethod, byDay, byHour, topItems, voids, byStaff] = await Promise.all([
     prisma.order.aggregate({ where: paid, _count: { _all: true }, _sum: { subtotal: true, discount: true, total: true } }),
     prisma.order.groupBy({ by: ["paymentMethod"], where: paid, _count: { _all: true }, _sum: { total: true } }),
     prisma.order.groupBy({ by: ["paidDate"], where: paid, _count: { _all: true }, _sum: { total: true }, orderBy: { paidDate: "asc" } }),
@@ -45,6 +47,7 @@ export async function salesReport(shopId: string, from: string, to: string): Pro
       _count: { _all: true },
       _sum: { subtotal: true },
     }),
+    prisma.order.groupBy({ by: ["staffName"], where: paid, _count: { _all: true }, _sum: { discount: true, total: true } }),
   ]);
 
   const orders = agg._count._all;
@@ -63,6 +66,9 @@ export async function salesReport(shopId: string, from: string, to: string): Pro
       .sort((a, b) => b.total - a.total),
     byDay: byDay.map((r) => ({ date: r.paidDate ?? "", orders: r._count._all, total: n(r._sum.total) })),
     byHour: byHour.map((r) => ({ hour: r.hour, orders: Number(r.orders), total: n(r.total) })),
+    byStaff: byStaff
+      .map((r) => ({ name: r.staffName, orders: r._count._all, discount: n(r._sum.discount), total: n(r._sum.total) }))
+      .sort((a, b) => b.total - a.total),
     topItems: items,
     voids: { orders: voids._count._all, amount: n(voids._sum.subtotal) },
     itemCost: round2(items.reduce((s, i) => s + i.cost, 0)),
