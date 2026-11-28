@@ -1,0 +1,101 @@
+import type { Metadata, Viewport } from "next";
+import Link from "next/link";
+import { headers } from "next/headers";
+import "@fontsource/ibm-plex-sans-thai/400.css";
+import "@fontsource/ibm-plex-sans-thai/500.css";
+import "@fontsource/ibm-plex-sans-thai/600.css";
+import "@fontsource/ibm-plex-sans-thai/700.css";
+import "./globals.css";
+import AppShell from "./AppShell";
+import LanguageToggle from "./LanguageToggle";
+import { isAdmin } from "@/lib/auth";
+import { getContext } from "@/lib/context";
+import { prisma } from "@/lib/db";
+import { daysLeft, subscriptionState } from "@/lib/plans";
+import { makeL } from "@/lib/i18n";
+import { getLang } from "@/lib/i18n-server";
+
+export const metadata: Metadata = {
+  title: "EazyPOS — ระบบขายหน้าร้านรายเดือน",
+  description: "EazyPOS · POS สำหรับร้านอาหาร คาเฟ่ และร้านค้าปลีกขนาดเล็ก-กลาง — ขาย รับเงิน QR สั่งอาหาร จอครัว สต็อก บัญชี ในที่เดียว",
+};
+
+export const viewport: Viewport = { width: "device-width", initialScale: 1, themeColor: "#14211f" };
+
+export default async function RootLayout({ children }: { children: React.ReactNode }) {
+  const pathname = (await headers()).get("x-pathname") ?? "";
+  const lang = await getLang();
+  const L = makeL(lang);
+
+  // หน้าลูกค้าสแกน QR / หน้าพิมพ์ใบเสร็จ → ไม่มีเมนู (แม้เปิดบนเครื่องที่ล็อกอินอยู่)
+  const bare = pathname.startsWith("/q/") || pathname.startsWith("/receipt/");
+  const isAdminArea = pathname.startsWith("/admin");
+  if (bare) {
+    return (
+      <html lang={lang}>
+        <body>{children}</body>
+      </html>
+    );
+  }
+
+  const ctx = isAdminArea ? null : await getContext();
+  if (ctx && !ctx.org.suspended) {
+    const [shops, staff] = await Promise.all([
+      ctx.staff ? Promise.resolve([]) : prisma.shop.findMany({ where: { orgId: ctx.org.id }, orderBy: { createdAt: "asc" }, select: { id: true, name: true } }),
+      prisma.staff.findMany({ where: { shopId: ctx.shop.id, isActive: true }, orderBy: { name: "asc" }, select: { id: true, name: true, role: true } }),
+    ]);
+    const state = subscriptionState(ctx.org);
+    const left = daysLeft(ctx.org);
+    let banner: string | null = null;
+    if (state === "trialing" && left !== null && left <= 5) banner = L(`ทดลองใช้เหลือ ${left} วัน`, `${left} trial days left`);
+    if (state === "grace") banner = L(`แพ็กเกจหมดอายุแล้ว — ใช้ต่อได้อีก ${left} วัน`, `Plan expired — ${left} grace days left`);
+    if (state === "expired") banner = L("แพ็กเกจหมดอายุ — ต่ออายุเพื่อใช้งานต่อ", "Plan expired — renew to keep using EazyPOS");
+    return (
+      <html lang={lang}>
+        <body>
+          <AppShell
+            lang={lang}
+            role={ctx.role}
+            shopId={ctx.shop.id}
+            shopName={ctx.shop.name}
+            useKitchen={ctx.shop.useKitchen}
+            shops={shops}
+            staffList={staff}
+            actorName={ctx.actorName}
+            staffMode={!!ctx.staff}
+            banner={banner}
+          >
+            {children}
+          </AppShell>
+        </body>
+      </html>
+    );
+  }
+
+  const admin = await isAdmin();
+  return (
+    <html lang={lang}>
+      <body>
+        <header className="site-header no-print">
+          <div className="inner">
+            <a href={isAdminArea ? "/admin" : "/"} className="logo">
+              <span className="logo-mark">E</span>
+              <span>Eazy<b>POS</b></span>
+            </a>
+            {isAdminArea && <span className="badge">{L("ผู้ดูแลระบบ", "Admin")}</span>}
+            <div className="row" style={{ marginLeft: "auto" }}>
+              {!ctx && !admin && !isAdminArea && (
+                <>
+                  <Link href="/login" className="btn ghost sm">{L("เข้าสู่ระบบ", "Sign in")}</Link>
+                  <Link href="/signup" className="btn sm">{L("เริ่มใช้ฟรี", "Start free")}</Link>
+                </>
+              )}
+              <LanguageToggle lang={lang} />
+            </div>
+          </div>
+        </header>
+        {children}
+      </body>
+    </html>
+  );
+}

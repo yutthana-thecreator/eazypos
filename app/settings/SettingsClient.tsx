@@ -1,0 +1,160 @@
+"use client";
+
+import { useRouter } from "next/navigation";
+import { useState } from "react";
+import { Plus } from "lucide-react";
+import { api } from "@/lib/client";
+import { makeL, type Lang } from "@/lib/i18n";
+
+type Shop = {
+  id: string; name: string; shopType: string; address: string; phone: string; taxId: string; promptpayId: string;
+  receiptFooter: string; paperWidth: number; vatRate: number; useKitchen: boolean; qrOrdering: boolean;
+};
+
+export default function SettingsClient({ lang, shop, shops, maxShops }: { lang: Lang; shop: Shop; shops: { id: string; name: string }[]; maxShops: number }) {
+  const L = makeL(lang);
+  const router = useRouter();
+  const [f, setF] = useState(shop);
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [newName, setNewName] = useState("");
+  const [newType, setNewType] = useState("restaurant");
+  const [branchErr, setBranchErr] = useState("");
+
+  const set = <K extends keyof Shop>(k: K, v: Shop[K]) => setF((x) => ({ ...x, [k]: v }));
+
+  async function save(e: React.FormEvent) {
+    e.preventDefault();
+    setBusy(true);
+    setMsg(null);
+    const r = await api("/api/shop", "PATCH", f);
+    setBusy(false);
+    setMsg(r.ok ? { ok: true, text: L("บันทึกแล้ว", "Saved") } : { ok: false, text: r.message ?? "error" });
+    if (r.ok) router.refresh();
+  }
+
+  async function addBranch(e: React.FormEvent) {
+    e.preventDefault();
+    setBranchErr("");
+    const r = await api("/api/shops", "POST", { name: newName, shopType: newType });
+    if (!r.ok) return setBranchErr(r.message ?? "error");
+    window.location.href = "/settings";
+  }
+
+  return (
+    <>
+      <div className="page-head">
+        <div>
+          <h1>{L("ตั้งค่าร้าน", "Shop settings")}</h1>
+          <p className="sub">{f.name}</p>
+        </div>
+      </div>
+      <div className="cols-2">
+        <form className="card stack" onSubmit={save}>
+          <h2>{L("ข้อมูลร้าน (แสดงบนใบเสร็จ)", "Shop details (printed on receipts)")}</h2>
+          <div className="form-grid two">
+            <div>
+              <label htmlFor="name">{L("ชื่อร้าน", "Shop name")}</label>
+              <input id="name" value={f.name} onChange={(e) => set("name", e.target.value)} maxLength={80} required />
+            </div>
+            <div>
+              <label htmlFor="type">{L("ประเภทร้าน", "Shop type")}</label>
+              <select id="type" value={f.shopType} onChange={(e) => set("shopType", e.target.value)}>
+                <option value="restaurant">{L("ร้านอาหาร / คาเฟ่", "Restaurant / café")}</option>
+                <option value="retail">{L("ร้านค้าปลีก", "Retail shop")}</option>
+              </select>
+            </div>
+            <div>
+              <label htmlFor="phone">{L("เบอร์โทร", "Phone")}</label>
+              <input id="phone" value={f.phone} onChange={(e) => set("phone", e.target.value)} maxLength={30} />
+            </div>
+            <div>
+              <label htmlFor="taxId">{L("เลขประจำตัวผู้เสียภาษี (ถ้ามี)", "Tax ID (if any)")}</label>
+              <input id="taxId" value={f.taxId} onChange={(e) => set("taxId", e.target.value)} maxLength={20} />
+            </div>
+          </div>
+          <div>
+            <label htmlFor="address">{L("ที่อยู่", "Address")}</label>
+            <textarea id="address" value={f.address} onChange={(e) => set("address", e.target.value)} maxLength={300} />
+          </div>
+
+          <h2 style={{ marginTop: 6 }}>{L("รับเงิน", "Payments")}</h2>
+          <div className="form-grid two">
+            <div>
+              <label htmlFor="pp">{L("เลข PromptPay ของร้าน", "Shop PromptPay ID")}</label>
+              <input id="pp" inputMode="numeric" value={f.promptpayId} onChange={(e) => set("promptpayId", e.target.value.replace(/\D/g, "").slice(0, 13))} placeholder={L("เบอร์มือถือ 10 หลัก หรือเลข 13 หลัก", "10-digit mobile or 13-digit ID")} />
+              <div className="muted small" style={{ marginTop: 4 }}>{L("ใช้สร้าง QR ตามยอดบิลให้ลูกค้าสแกน เงินเข้าบัญชีร้านโดยตรง", "Used to show a QR for the bill amount. Money goes straight to your account.")}</div>
+            </div>
+            <div>
+              <label htmlFor="vat">VAT</label>
+              <select id="vat" value={f.vatRate} onChange={(e) => set("vatRate", Number(e.target.value))}>
+                <option value={0}>{L("ไม่จด VAT", "Not VAT registered")}</option>
+                <option value={7}>{L("7% (ราคาขายรวม VAT แล้ว)", "7% (prices include VAT)")}</option>
+              </select>
+            </div>
+          </div>
+
+          <h2 style={{ marginTop: 6 }}>{L("ใบเสร็จ", "Receipts")}</h2>
+          <div className="form-grid two">
+            <div>
+              <label htmlFor="paper">{L("ขนาดกระดาษ", "Paper width")}</label>
+              <select id="paper" value={f.paperWidth} onChange={(e) => set("paperWidth", Number(e.target.value))}>
+                <option value={80}>80 mm</option>
+                <option value={58}>58 mm</option>
+              </select>
+            </div>
+            <div>
+              <label htmlFor="footer">{L("ข้อความท้ายใบเสร็จ", "Receipt footer")}</label>
+              <input id="footer" value={f.receiptFooter} onChange={(e) => set("receiptFooter", e.target.value)} maxLength={200} placeholder={L("ขอบคุณที่ใช้บริการ", "Thank you")} />
+            </div>
+          </div>
+
+          <h2 style={{ marginTop: 6 }}>{L("การทำงาน", "Workflow")}</h2>
+          <label className="check"><input type="checkbox" checked={f.useKitchen} onChange={(e) => set("useKitchen", e.target.checked)} /> {L("ส่งออเดอร์ขึ้นจอครัว", "Send orders to the kitchen display")}</label>
+          <label className="check"><input type="checkbox" checked={f.qrOrdering} onChange={(e) => set("qrOrdering", e.target.checked)} /> {L("เปิดให้ลูกค้าสแกน QR สั่งเอง", "Let customers order by scanning a QR")}</label>
+
+          {msg && <div className={`alert ${msg.ok ? "success" : "error"}`}>{msg.text}</div>}
+          <div><button className="btn" disabled={busy}>{busy ? "..." : L("บันทึก", "Save")}</button></div>
+        </form>
+
+        <div className="stack">
+          <div className="card">
+            <h2>{L("ร้าน / สาขา", "Shops / branches")} <span className="badge">{shops.length}/{maxShops}</span></h2>
+            <ul style={{ margin: "0 0 12px", paddingLeft: 18 }}>
+              {shops.map((s) => <li key={s.id}>{s.name}{s.id === shop.id && <span className="badge brand" style={{ marginLeft: 6 }}>{L("กำลังดู", "Current")}</span>}</li>)}
+            </ul>
+            {shops.length < maxShops ? (
+              <form className="form-grid" onSubmit={addBranch}>
+                <div>
+                  <label htmlFor="bname">{L("ชื่อสาขาใหม่", "New branch name")}</label>
+                  <input id="bname" value={newName} onChange={(e) => setNewName(e.target.value)} maxLength={80} required />
+                </div>
+                <div>
+                  <label htmlFor="btype">{L("ประเภท", "Type")}</label>
+                  <select id="btype" value={newType} onChange={(e) => setNewType(e.target.value)}>
+                    <option value="restaurant">{L("ร้านอาหาร / คาเฟ่", "Restaurant / café")}</option>
+                    <option value="retail">{L("ร้านค้าปลีก", "Retail shop")}</option>
+                  </select>
+                </div>
+                {branchErr && <div className="alert error">{branchErr}</div>}
+                <div><button className="btn ghost"><Plus size={17} /> {L("เพิ่มสาขา", "Add branch")}</button></div>
+              </form>
+            ) : (
+              <p className="muted small">{L("ถึงลิมิตของแพ็กแล้ว — อัปเกรดแพ็กเพื่อเพิ่มสาขา", "Plan limit reached — upgrade to add branches")}</p>
+            )}
+            <p className="muted small" style={{ marginTop: 10 }}>{L("แต่ละสาขามีสินค้า สต็อก พนักงาน และรายงานแยกกัน · สลับสาขาได้ที่เมนูซ้ายบน", "Each branch has its own products, stock, staff and reports. Switch branches from the top of the menu.")}</p>
+          </div>
+          <div className="card">
+            <h2>{L("การพิมพ์ใบเสร็จ", "Printing receipts")}</h2>
+            <p className="small muted" style={{ margin: 0 }}>
+              {L(
+                "EazyPOS พิมพ์ผ่านหน้าต่างพิมพ์ของเบราว์เซอร์ ใช้ได้กับเครื่องพิมพ์ความร้อน 58/80 มม. ที่ติดตั้งไว้ในเครื่อง (USB / Bluetooth / Wi-Fi) ตั้งเครื่องพิมพ์นั้นเป็นค่าเริ่มต้น และตั้งขอบกระดาษเป็น \"ไม่มี\" ในหน้าต่างพิมพ์ครั้งแรก",
+                "EazyPOS prints through the browser print dialog and works with any 58/80 mm thermal printer installed on the device (USB / Bluetooth / Wi-Fi). Make it the default printer and set margins to \"None\" the first time.",
+              )}
+            </p>
+          </div>
+        </div>
+      </div>
+    </>
+  );
+}

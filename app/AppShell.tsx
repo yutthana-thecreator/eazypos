@@ -1,0 +1,217 @@
+"use client";
+
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { useEffect, useState } from "react";
+import {
+  ShoppingCart, Receipt, ChefHat, Package, Boxes, Wallet, ChartColumn, QrCode, Users, Settings, CreditCard, LogOut, Menu, Lock, LockOpen,
+} from "lucide-react";
+import LanguageToggle from "./LanguageToggle";
+import PinPad from "./PinPad";
+import { api } from "@/lib/client";
+import { makeL, type Lang } from "@/lib/i18n";
+import { can, type Capability, type Role } from "@/lib/roles";
+
+type StaffLite = { id: string; name: string; role: string };
+
+type Props = {
+  lang: Lang;
+  role: Role;
+  shopId: string;
+  shopName: string;
+  useKitchen: boolean;
+  shops: { id: string; name: string }[];
+  staffList: StaffLite[];
+  actorName: string;
+  staffMode: boolean;
+  banner: string | null;
+  children: React.ReactNode;
+};
+
+export default function AppShell(p: Props) {
+  const L = makeL(p.lang);
+  const pathname = usePathname();
+  const [open, setOpen] = useState(false);
+  const [modal, setModal] = useState<null | "enter" | "exit">(null);
+  const [pending, setPending] = useState(0);
+
+  // จำนวนออเดอร์ QR ที่รอรับ → จุดแจ้งเตือนที่เมนู (ดึงทุก 15 วินาที)
+  useEffect(() => {
+    if (p.role === "kitchen" && !p.useKitchen) return;
+    let alive = true;
+    const load = async () => {
+      const r = await api<{ pending: number }>("/api/orders/pending");
+      if (alive && r.ok) setPending(r.pending ?? 0);
+    };
+    load();
+    const t = setInterval(load, 15000);
+    return () => { alive = false; clearInterval(t); };
+  }, [p.role, p.useKitchen, p.shopId]);
+
+  useEffect(() => setOpen(false), [pathname]);
+
+  const items: { href: string; label: string; icon: React.ReactNode; cap: Capability; dot?: number; hide?: boolean }[] = [
+    { href: "/pos", label: L("ขาย", "Sell"), icon: <ShoppingCart size={19} />, cap: "sell" },
+    { href: "/bills", label: L("บิล", "Bills"), icon: <Receipt size={19} />, cap: "sell", dot: p.useKitchen ? 0 : pending },
+    { href: "/kitchen", label: L("ครัว", "Kitchen"), icon: <ChefHat size={19} />, cap: "kitchen", dot: pending, hide: !p.useKitchen },
+    { href: "/products", label: L("สินค้า/เมนู", "Products"), icon: <Package size={19} />, cap: "manage" },
+    { href: "/stock", label: L("สต็อก", "Stock"), icon: <Boxes size={19} />, cap: "manage" },
+    { href: "/tables", label: L("โต๊ะ & QR", "Tables & QR"), icon: <QrCode size={19} />, cap: "manage" },
+    { href: "/reports", label: L("รายงาน", "Reports"), icon: <ChartColumn size={19} />, cap: "manage" },
+    { href: "/accounting", label: L("บัญชี", "Accounting"), icon: <Wallet size={19} />, cap: "manage" },
+    { href: "/staff", label: L("พนักงาน", "Staff"), icon: <Users size={19} />, cap: "admin" },
+    { href: "/settings", label: L("ตั้งค่าร้าน", "Settings"), icon: <Settings size={19} />, cap: "admin" },
+    { href: "/billing", label: L("แพ็กเกจ", "Plan"), icon: <CreditCard size={19} />, cap: "admin" },
+  ];
+  const visible = items.filter((i) => !i.hide && can(p.role, i.cap));
+  const current = visible.find((i) => pathname === i.href || pathname.startsWith(i.href + "/"));
+
+  async function switchShop(id: string) {
+    const r = await api("/api/shops/switch", "POST", { shopId: id });
+    if (r.ok) window.location.href = "/pos";
+  }
+
+  async function logout() {
+    if (!confirm(L("ออกจากระบบบนเครื่องนี้?", "Log out on this device?"))) return;
+    await api("/api/auth/logout", "POST");
+    window.location.href = "/login";
+  }
+
+  const roleLabel: Record<Role, string> = {
+    owner: L("เจ้าของ", "Owner"),
+    manager: L("ผู้จัดการ", "Manager"),
+    cashier: L("แคชเชียร์", "Cashier"),
+    kitchen: L("ครัว", "Kitchen"),
+  };
+
+  return (
+    <div className="shell">
+      <aside className={`side no-print${open ? " open" : ""}`} onClick={(e) => { if (e.target === e.currentTarget) setOpen(false); }}>
+        <Link href="/pos" className="logo">
+          <span className="logo-mark">E</span>
+          <span>Eazy<b>POS</b></span>
+        </Link>
+        <div className="side-shop">
+          <strong>{p.shopName}</strong>
+          {p.shops.length > 1 && (
+            <select value={p.shopId} onChange={(e) => switchShop(e.target.value)} aria-label={L("เลือกสาขา", "Switch branch")}>
+              {p.shops.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+            </select>
+          )}
+        </div>
+        {visible.map((i) => (
+          <Link key={i.href} href={i.href} className="nav-link" aria-current={current?.href === i.href ? "page" : undefined}>
+            {i.icon}
+            <span>{i.label}</span>
+            {!!i.dot && <span className="nav-dot">{i.dot}</span>}
+          </Link>
+        ))}
+        <div className="side-foot">
+          <div className="who">
+            <strong>{p.actorName}</strong>
+            {roleLabel[p.role]}
+          </div>
+          {p.staffMode ? (
+            <button className="side-btn" onClick={() => setModal("exit")}><LockOpen size={16} /> {L("ออกจากโหมดพนักงาน", "Exit staff mode")}</button>
+          ) : (
+            p.staffList.length > 0 && (
+              <button className="side-btn" onClick={() => setModal("enter")}><Lock size={16} /> {L("เข้าโหมดพนักงาน", "Staff mode")}</button>
+            )
+          )}
+          {p.staffMode && p.staffList.length > 1 && (
+            <button className="side-btn" onClick={() => setModal("enter")}><Users size={16} /> {L("เปลี่ยนพนักงาน", "Switch staff")}</button>
+          )}
+          {!p.staffMode && <button className="side-btn" onClick={logout}><LogOut size={16} /> {L("ออกจากระบบ", "Log out")}</button>}
+          <LanguageToggle lang={p.lang} />
+        </div>
+      </aside>
+      <div>
+        <div className="topbar no-print">
+          <button onClick={() => setOpen(true)} aria-label={L("เมนู", "Menu")}><Menu size={20} /></button>
+          <div className="title">{current?.label ?? "EazyPOS"} · {p.shopName}</div>
+          {pending > 0 && <Link href={p.useKitchen ? "/kitchen" : "/bills"} className="nav-dot" style={{ textDecoration: "none" }}>{pending}</Link>}
+        </div>
+        <main className="main">
+          {p.banner && can(p.role, "admin") && (
+            <div className="banner no-print">{p.banner} · <Link href="/billing">{L("ดูแพ็กเกจ", "View plan")}</Link></div>
+          )}
+          {p.children}
+        </main>
+      </div>
+      {modal === "enter" && <EnterStaff lang={p.lang} staffList={p.staffList} onClose={() => setModal(null)} />}
+      {modal === "exit" && <ExitStaff lang={p.lang} onClose={() => setModal(null)} />}
+    </div>
+  );
+}
+
+function EnterStaff({ lang, staffList, onClose }: { lang: Lang; staffList: StaffLite[]; onClose: () => void }) {
+  const L = makeL(lang);
+  const [who, setWho] = useState<StaffLite | null>(null);
+  const [err, setErr] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  async function submit(pin: string) {
+    if (!who) return;
+    setBusy(true);
+    setErr("");
+    const r = await api<{ home: string }>("/api/staff/enter", "POST", { staffId: who.id, pin });
+    setBusy(false);
+    if (r.ok) window.location.href = r.home ?? "/pos";
+    else setErr(r.message ?? "error");
+  }
+
+  return (
+    <div className="modal-back" onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
+      <div className="modal">
+        <h2>{who ? `${who.name} — ${L("ใส่ PIN", "Enter PIN")}` : L("เลือกพนักงาน", "Choose staff")}</h2>
+        {!who ? (
+          <div className="staff-list">
+            {staffList.map((s) => (
+              <button key={s.id} className="btn ghost" onClick={() => setWho(s)}>{s.name}</button>
+            ))}
+          </div>
+        ) : (
+          <PinPad key={who.id} busy={busy} onSubmit={submit} />
+        )}
+        {err && <div className="alert error" style={{ marginTop: 10 }}>{err}</div>}
+        <div className="modal-actions">
+          {who && <button className="btn ghost" onClick={() => { setWho(null); setErr(""); }}>{L("ย้อนกลับ", "Back")}</button>}
+          <button className="btn ghost" onClick={onClose}>{L("ปิด", "Close")}</button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function ExitStaff({ lang, onClose }: { lang: Lang; onClose: () => void }) {
+  const L = makeL(lang);
+  const [password, setPassword] = useState("");
+  const [err, setErr] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  async function submit(e: React.FormEvent) {
+    e.preventDefault();
+    setBusy(true);
+    setErr("");
+    const r = await api("/api/staff/exit", "POST", { password });
+    setBusy(false);
+    if (r.ok) window.location.href = "/pos";
+    else setErr(r.message ?? "error");
+  }
+
+  return (
+    <div className="modal-back" onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
+      <form className="modal" onSubmit={submit}>
+        <h2>{L("ออกจากโหมดพนักงาน", "Exit staff mode")}</h2>
+        <p className="muted small">{L("ใส่รหัสผ่านบัญชีเจ้าของร้านเพื่อกลับสู่สิทธิ์เจ้าของ", "Enter the owner account password to return to owner access")}</p>
+        <label>{L("รหัสผ่านเจ้าของ", "Owner password")}</label>
+        <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoFocus autoComplete="current-password" />
+        {err && <div className="alert error" style={{ marginTop: 10 }}>{err}</div>}
+        <div className="modal-actions">
+          <button type="button" className="btn ghost" onClick={onClose}>{L("ยกเลิก", "Cancel")}</button>
+          <button className="btn" disabled={busy || !password}>{L("ยืนยัน", "Confirm")}</button>
+        </div>
+      </form>
+    </div>
+  );
+}

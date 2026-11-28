@@ -1,0 +1,40 @@
+import { prisma } from "@/lib/db";
+import { apiError, readJson, requireApi, str } from "@/lib/context";
+import { fail, ok } from "@/lib/http";
+import { validPromptpayId } from "@/lib/promptpay";
+
+export const runtime = "nodejs";
+
+// แก้ตั้งค่าร้านที่กำลังดูอยู่
+export async function PATCH(req: Request) {
+  const g = await requireApi("admin");
+  if (g.error) return g.error;
+  try {
+    const b = await readJson(req);
+    const name = str(b.name, 80);
+    if (!name) return apiError("กรอกชื่อร้าน");
+    const promptpayId = str(b.promptpayId, 20).replace(/[^0-9]/g, "");
+    if (promptpayId && !validPromptpayId(promptpayId)) return apiError("เลข PromptPay ต้องเป็นเบอร์มือถือ 10 หลัก หรือเลขประจำตัว 13 หลัก");
+    const vatRate = Number(b.vatRate);
+    if (![0, 7].includes(vatRate)) return apiError("VAT ต้องเป็น 0 หรือ 7");
+    await prisma.shop.update({
+      where: { id: g.ctx.shop.id },
+      data: {
+        name,
+        shopType: b.shopType === "retail" ? "retail" : "restaurant",
+        address: str(b.address, 300),
+        phone: str(b.phone, 30),
+        taxId: str(b.taxId, 20),
+        promptpayId,
+        receiptFooter: str(b.receiptFooter, 200),
+        paperWidth: Number(b.paperWidth) === 58 ? 58 : 80,
+        vatRate,
+        useKitchen: b.useKitchen === true,
+        qrOrdering: b.qrOrdering === true,
+      },
+    });
+    return ok();
+  } catch (e) {
+    return fail(e);
+  }
+}

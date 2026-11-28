@@ -1,0 +1,305 @@
+// EazyPOS — Prisma schema
+// DB: PostgreSQL (Supabase)
+// หมายเหตุ: วันที่ทำการ (businessDate / paidDate / AccountEntry.date) เก็บเป็น String "YYYY-MM-DD" ตามเวลาไทย
+//           เพื่อรวมยอดรายวันได้ตรง ไม่ขึ้นกับ timezone ของเซิร์ฟเวอร์
+//           เงินเก็บเป็น Float (บาท) — ปัดทศนิยม 2 ตำแหน่งทุกครั้งที่คำนวณ (lib/money.ts round2)
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL") // Supabase transaction pooler (port 6543) — query ตอนรันจริง
+  directUrl = env("DIRECT_URL") // Supabase session pooler (port 5432) — db push ตอน dev
+}
+
+// ---------- ผู้เช่าระบบ (1 บัญชีที่สมัคร = 1 Organization) ----------
+model Organization {
+  id               String           @id @default(cuid())
+  name             String
+  // ---- แพ็กเกจ (lib/plans.ts): small | medium ----
+  plan             String           @default("small")
+  planStatus       String           @default("trialing") // trialing | active | past_due | canceled
+  trialEndsAt      DateTime?
+  suspended        Boolean          @default(false) // แอดมินระบบระงับการใช้งาน
+  billingCycle     String           @default("monthly") // monthly | yearly
+  currentPeriodEnd DateTime? // วันหมดอายุแพ็กเกจปัจจุบัน
+  createdAt        DateTime         @default(now())
+  shops            Shop[]
+  users            AppUser[]
+  paymentRequests  PaymentRequest[]
+}
+
+// คำขอชำระค่าแพ็ก — ลูกค้าสแกน PromptPay QR แล้วกด "โอนแล้ว" → รอแอดมินระบบยืนยัน
+model PaymentRequest {
+  id           String       @id @default(cuid())
+  orgId        String
+  plan         String // small | medium
+  cycle        String // monthly | yearly
+  amount       Float
+  status       String       @default("pending") // pending | confirmed | rejected
+  note         String?
+  createdAt    DateTime     @default(now())
+  reviewedAt   DateTime?
+  reviewedBy   String? // อีเมลแอดมินที่ยืนยัน
+  organization Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+
+  @@index([status])
+  @@index([orgId])
+}
+
+// ---------- ผู้ใช้ที่ล็อกอินด้วยอีเมล (เจ้าของร้าน) ----------
+model AppUser {
+  id           String       @id @default(cuid())
+  orgId        String
+  name         String?
+  email        String       @unique
+  passwordHash String
+  role         String       @default("owner")
+  isActive     Boolean      @default(true)
+  createdAt    DateTime     @default(now())
+  organization Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  sessions     Session[]
+}
+
+// เซสชันล็อกอิน (opaque token เก็บใน DB + httpOnly cookie)
+model Session {
+  id        String   @id @default(cuid())
+  token     String   @unique
+  userId    String
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+  // โหมดพนักงาน: id ของ Staff ที่ใช้เครื่องนี้อยู่ (null = สิทธิ์เจ้าของ)
+  // เก็บฝั่งเซิร์ฟเวอร์ ไม่ใช่ cookie แยก — ลบ cookie ในเบราว์เซอร์ = หลุดออกจากระบบ ไม่ใช่ได้สิทธิ์เจ้าของ
+  staffId   String?
+  user      AppUser  @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+// นับจำนวนครั้ง (login ผิด / สมัคร / ลืมรหัส / PIN ผิด / ลูกค้าสั่งผ่าน QR) ต่อ IP หรือต่อ key — ใช้จำกัดความถี่
+model RateEvent {
+  id        String   @id @default(cuid())
+  scope     String
+  keyHash   String
+  createdAt DateTime @default(now())
+
+  @@index([scope, keyHash, createdAt])
+}
+
+// ---------- ร้าน/สาขา ----------
+model Shop {
+  id            String         @id @default(cuid())
+  orgId         String
+  name          String
+  shopType      String         @default("restaurant") // restaurant | retail
+  address       String         @default("")
+  phone         String         @default("")
+  taxId         String         @default("")
+  promptpayId   String         @default("") // เบอร์/เลขบัตรของร้าน — ใช้สร้าง QR รับเงินลูกค้า
+  receiptFooter String         @default("")
+  paperWidth    Int            @default(80) // กระดาษใบเสร็จ 58 | 80 มม.
+  vatRate       Float          @default(0) // 0 = ไม่จด VAT · 7 = ราคารวม VAT แล้ว (แสดงแยกบนใบเสร็จ)
+  useKitchen    Boolean        @default(true) // ส่งออเดอร์ขึ้นจอครัว
+  qrOrdering    Boolean        @default(true) // เปิดให้ลูกค้าสแกน QR สั่งเอง
+  orderSeq      Int            @default(0) // เลขออเดอร์ล่าสุด — เพิ่มแบบ atomic (lib/orders.ts nextOrderNumber)
+  createdAt     DateTime       @default(now())
+  organization  Organization   @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  staff         Staff[]
+  categories    Category[]
+  products      Product[]
+  stockItems    StockItem[]
+  tables        DiningTable[]
+  orders        Order[]
+  accounts      AccountEntry[]
+
+  @@index([orgId])
+}
+
+// พนักงานของร้าน — เข้าโหมดพนักงานด้วย PIN บนเครื่องที่เจ้าของล็อกอินไว้
+model Staff {
+  id        String   @id @default(cuid())
+  shopId    String
+  name      String
+  role      String   @default("cashier") // manager | cashier | kitchen
+  pinHash   String
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+  shop      Shop     @relation(fields: [shopId], references: [id], onDelete: Cascade)
+
+  @@index([shopId])
+}
+
+// ---------- สินค้า/เมนู ----------
+model Category {
+  id        String    @id @default(cuid())
+  shopId    String
+  name      String
+  nameEn    String    @default("")
+  sortOrder Int       @default(0)
+  createdAt DateTime  @default(now())
+  shop      Shop      @relation(fields: [shopId], references: [id], onDelete: Cascade)
+  products  Product[]
+
+  @@index([shopId, sortOrder])
+}
+
+model Product {
+  id         String         @id @default(cuid())
+  shopId     String
+  categoryId String?
+  name       String
+  nameEn     String         @default("")
+  price      Float          @default(0)
+  cost       Float          @default(0) // ต้นทุนต่อหน่วย (ใช้คำนวณกำไรขั้นต้น)
+  barcode    String? // ร้านค้าปลีก: สแกนบาร์โค้ดที่หน้าขาย
+  active     Boolean        @default(true) // false = ซ่อนจากหน้าขายและ QR
+  showOnQr   Boolean        @default(true) // false = ขายได้ที่หน้าร้าน แต่ลูกค้าไม่เห็นในเมนู QR
+  soldOut    Boolean        @default(false) // หมดชั่วคราว
+  sortOrder  Int            @default(0)
+  createdAt  DateTime       @default(now())
+  updatedAt  DateTime       @updatedAt
+  shop       Shop           @relation(fields: [shopId], references: [id], onDelete: Cascade)
+  category   Category?      @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  stockLinks ProductStock[]
+
+  @@unique([shopId, barcode])
+  @@index([shopId, sortOrder])
+}
+
+// ---------- สต็อก ----------
+// StockItem = ของที่นับสต็อก (วัตถุดิบ หรือสินค้าสำเร็จรูป)
+// ProductStock = ขายสินค้า 1 หน่วย ตัดสต็อกรายการนี้เท่าไร (สินค้า 1 ตัวผูกได้หลายรายการ)
+model StockItem {
+  id           String         @id @default(cuid())
+  shopId       String
+  name         String
+  unit         String         @default("ชิ้น")
+  qty          Float          @default(0)
+  lowThreshold Float          @default(0) // เหลือไม่เกินค่านี้ = เตือนใกล้หมด (0 = ไม่เตือน)
+  createdAt    DateTime       @default(now())
+  updatedAt    DateTime       @updatedAt
+  shop         Shop           @relation(fields: [shopId], references: [id], onDelete: Cascade)
+  links        ProductStock[]
+  logs         StockLog[]
+
+  @@index([shopId])
+}
+
+model ProductStock {
+  id          String    @id @default(cuid())
+  productId   String
+  stockItemId String
+  qtyPerSale  Float     @default(1)
+  product     Product   @relation(fields: [productId], references: [id], onDelete: Cascade)
+  stockItem   StockItem @relation(fields: [stockItemId], references: [id], onDelete: Cascade)
+
+  @@unique([productId, stockItemId])
+  @@index([stockItemId])
+}
+
+// ประวัติสต็อก: receive (รับเข้า) | use (เบิกใช้/เสีย) | adjust (ปรับยอดนับจริง) | sale (ขาย) | void (คืนจากการยกเลิก)
+model StockLog {
+  id           String    @id @default(cuid())
+  shopId       String
+  stockItemId  String
+  type         String
+  delta        Float
+  balanceAfter Float
+  note         String    @default("")
+  orderId      String?
+  byName       String    @default("")
+  createdAt    DateTime  @default(now())
+  stockItem    StockItem @relation(fields: [stockItemId], references: [id], onDelete: Cascade)
+
+  @@index([stockItemId, createdAt])
+  @@index([orderId])
+}
+
+// ---------- โต๊ะ / จุดสั่ง (QR) ----------
+model DiningTable {
+  id        String   @id @default(cuid())
+  shopId    String
+  name      String
+  token     String   @unique // อยู่ในลิงก์ QR: /q/<token>
+  active    Boolean  @default(true)
+  sortOrder Int      @default(0)
+  createdAt DateTime @default(now())
+  shop      Shop     @relation(fields: [shopId], references: [id], onDelete: Cascade)
+
+  @@index([shopId, sortOrder])
+}
+
+// ---------- ออเดอร์ ----------
+// status:        open (ยังไม่จ่าย) | paid | void
+// kitchenStatus: pending (ลูกค้าสั่งผ่าน QR รอพนักงานรับ) | new | preparing | ready | done | none (ไม่ส่งครัว)
+model Order {
+  id            String      @id @default(cuid())
+  shopId        String
+  number        Int // เลขรันต่อร้าน (ไม่ซ้ำ)
+  businessDate  String // วันที่สร้าง (เวลาไทย)
+  source        String      @default("pos") // pos | qr
+  tableId       String?
+  tableName     String      @default("")
+  status        String      @default("open")
+  kitchenStatus String      @default("none")
+  subtotal      Float       @default(0)
+  discount      Float       @default(0)
+  total         Float       @default(0)
+  paymentMethod String? // cash | promptpay | transfer | card
+  cashReceived  Float?
+  changeAmount  Float?
+  paidAt        DateTime?
+  paidDate      String? // วันที่รับเงิน (เวลาไทย) — รายงานยอดขายนับตามวันนี้
+  payRef        String? // จ่ายรวมหลายออเดอร์ (ทั้งโต๊ะ) ใช้ค่าเดียวกัน → พิมพ์ใบเสร็จรวม
+  stockDeducted Boolean     @default(false)
+  staffName     String      @default("")
+  note          String      @default("")
+  voidReason    String?
+  voidedAt      DateTime?
+  voidedBy      String?
+  createdAt     DateTime    @default(now())
+  updatedAt     DateTime    @updatedAt
+  shop          Shop        @relation(fields: [shopId], references: [id], onDelete: Cascade)
+  items         OrderItem[]
+
+  @@unique([shopId, number])
+  @@index([shopId, businessDate])
+  @@index([shopId, paidDate])
+  @@index([shopId, status])
+  @@index([payRef])
+}
+
+// ชื่อ/ราคา/ต้นทุน คัดลอกมาตอนขาย — แก้เมนูทีหลังไม่กระทบบิลเก่า
+model OrderItem {
+  id        String  @id @default(cuid())
+  orderId   String
+  productId String?
+  name      String
+  nameEn    String  @default("")
+  price     Float
+  cost      Float   @default(0)
+  qty       Int
+  note      String  @default("")
+  order     Order   @relation(fields: [orderId], references: [id], onDelete: Cascade)
+
+  @@index([orderId])
+  @@index([productId])
+}
+
+// ---------- บัญชีรายรับ-รายจ่าย (เจ้าของกรอกเอง · ยอดขายมาจาก Order) ----------
+model AccountEntry {
+  id        String   @id @default(cuid())
+  shopId    String
+  date      String // "YYYY-MM-DD"
+  type      String // expense | income
+  category  String
+  amount    Float
+  note      String   @default("")
+  byName    String   @default("")
+  createdAt DateTime @default(now())
+  shop      Shop     @relation(fields: [shopId], references: [id], onDelete: Cascade)
+
+  @@index([shopId, date])
+}

@@ -1,0 +1,326 @@
+"use client";
+
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { Plus, Printer, ScanBarcode, ShoppingCart, Trash2, X } from "lucide-react";
+import PayModal, { type PayChoice } from "../components/PayModal";
+import { api } from "@/lib/client";
+import { makeL, pickName, type Lang } from "@/lib/i18n";
+import { fmtBaht, round2 } from "@/lib/money";
+import { orderNo } from "@/lib/orderDto";
+
+type Product = { id: string; name: string; nameEn: string; price: number; categoryId: string | null; barcode: string | null; soldOut: boolean };
+type Line = { key: string; productId?: string; name: string; nameEn: string; price: number; qty: number; note: string };
+type Done = { orderId: string; number: number; total: number; change: number | null; paid: boolean };
+
+type Props = {
+  lang: Lang;
+  shop: { shopType: string; useKitchen: boolean; hasPromptpay: boolean };
+  categories: { id: string; name: string; nameEn: string }[];
+  products: Product[];
+  tables: { id: string; name: string }[];
+  canManage: boolean;
+};
+
+export default function PosClient({ lang, shop, categories, products: initial, tables, canManage }: Props) {
+  const L = makeL(lang);
+  const router = useRouter();
+  const retail = shop.shopType === "retail";
+  const [products, setProducts] = useState(initial);
+  const [cat, setCat] = useState<string>("all");
+  const [q, setQ] = useState("");
+  const [cart, setCart] = useState<Line[]>([]);
+  const [tableId, setTableId] = useState("");
+  const [note, setNote] = useState("");
+  const [cartOpen, setCartOpen] = useState(false);
+  const [paying, setPaying] = useState(false);
+  const [custom, setCustom] = useState(false);
+  const [soldOutMode, setSoldOutMode] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState("");
+  const [done, setDone] = useState<Done | null>(null);
+  const searchRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => setProducts(initial), [initial]);
+  // ร้านค้าปลีก: โฟกัสช่องค้นหาไว้เสมอ → เครื่องสแกนบาร์โค้ดยิงเข้าช่องนี้
+  useEffect(() => { if (retail) searchRef.current?.focus(); }, [retail]);
+
+  const total = useMemo(() => round2(cart.reduce((s, l) => s + l.price * l.qty, 0)), [cart]);
+  const count = cart.reduce((n, l) => n + l.qty, 0);
+  const qtyOf = useMemo(() => {
+    const m = new Map<string, number>();
+    for (const l of cart) if (l.productId) m.set(l.productId, (m.get(l.productId) ?? 0) + l.qty);
+    return m;
+  }, [cart]);
+
+  const shown = useMemo(() => {
+    const s = q.trim().toLowerCase();
+    return products.filter((p) => {
+      if (cat !== "all" && (cat === "none" ? p.categoryId !== null : p.categoryId !== cat)) return false;
+      if (!s) return true;
+      return p.name.toLowerCase().includes(s) || p.nameEn.toLowerCase().includes(s) || (p.barcode ?? "").includes(s);
+    });
+  }, [products, cat, q]);
+  const hasUncategorized = products.some((p) => p.categoryId === null) && categories.length > 0;
+
+  function add(p: Product) {
+    setErr("");
+    setCart((prev) => {
+      // รายการเดิมที่ยังไม่มีหมายเหตุ → เพิ่มจำนวน · มีหมายเหตุแล้วขึ้นบรรทัดใหม่
+      const i = prev.findIndex((l) => l.productId === p.id && !l.note);
+      if (i >= 0) return prev.map((l, j) => (j === i ? { ...l, qty: Math.min(999, l.qty + 1) } : l));
+      return [...prev, { key: `${p.id}-${Date.now()}`, productId: p.id, name: p.name, nameEn: p.nameEn, price: p.price, qty: 1, note: "" }];
+    });
+  }
+
+  async function toggleSoldOut(p: Product) {
+    const r = await api(`/api/products/${p.id}`, "PATCH", { soldOut: !p.soldOut });
+    if (r.ok) setProducts((prev) => prev.map((x) => (x.id === p.id ? { ...x, soldOut: !p.soldOut } : x)));
+    else setErr(r.message ?? "error");
+  }
+
+  function tap(p: Product) {
+    if (soldOutMode) return void toggleSoldOut(p);
+    if (p.soldOut) return;
+    add(p);
+  }
+
+  // Enter ในช่องค้นหา: บาร์โค้ดตรงกันพอดี → ใส่ตะกร้าแล้วล้างช่อง (พฤติกรรมเครื่องสแกน)
+  function onSearchKey(e: React.KeyboardEvent<HTMLInputElement>) {
+    if (e.key !== "Enter") return;
+    const code = q.trim();
+    if (!code) return;
+    const hit = products.find((p) => p.barcode === code) ?? (shown.length === 1 ? shown[0] : undefined);
+    if (hit && !hit.soldOut) {
+      add(hit);
+      setQ("");
+    } else if (!hit) {
+      setErr(L(`ไม่พบสินค้า "${code}"`, `No product matches "${code}"`));
+    }
+  }
+
+  const setQty = (key: string, d: number) =>
+    setCart((prev) => prev.flatMap((l) => (l.key !== key ? [l] : l.qty + d <= 0 ? [] : [{ ...l, qty: Math.min(999, l.qty + d) }])));
+
+  function editNote(key: string) {
+    const line = cart.find((l) => l.key === key);
+    if (!line) return;
+    const v = prompt(L("หมายเหตุของรายการนี้ (เช่น ไม่เผ็ด)", "Note for this item (e.g. no chilli)"), line.note);
+    if (v !== null) setCart((prev) => prev.map((l) => (l.key === key ? { ...l, note: v.trim().slice(0, 120) } : l)));
+  }
+
+  function reset() {
+    setCart([]);
+    setNote("");
+    setTableId("");
+    setCartOpen(false);
+    setErr("");
+  }
+
+  const payload = () => ({
+    lines: cart.map((l) => (l.productId ? { productId: l.productId, qty: l.qty, note: l.note } : { name: l.name, price: l.price, qty: l.qty, note: l.note })),
+    tableId: tableId || undefined,
+    note,
+  });
+
+  async function submit(pay: PayChoice | null): Promise<string | null> {
+    setBusy(true);
+    const r = await api<Done>("/api/orders", "POST", { ...payload(), ...(pay ? { pay } : {}) });
+    setBusy(false);
+    if (!r.ok || !r.orderId) return r.message ?? "error";
+    setPaying(false);
+    setDone({ orderId: r.orderId, number: r.number ?? 0, total: r.total ?? total, change: r.change ?? null, paid: !!r.paid });
+    reset();
+    router.refresh();
+    return null;
+  }
+
+  async function openBill() {
+    const e = await submit(null);
+    if (e) setErr(e);
+  }
+
+  const print = (id: string, type: "receipt" | "kitchen") => window.open(`/receipt/${id}?type=${type}&auto=1`, "_blank", "width=420,height=700");
+
+  return (
+    <>
+      <div className="pos">
+        <div className="pos-left">
+          <div className="pos-tools">
+            <input
+              ref={searchRef}
+              value={q}
+              onChange={(e) => setQ(e.target.value)}
+              onKeyDown={onSearchKey}
+              placeholder={retail ? L("สแกนบาร์โค้ด หรือพิมพ์ชื่อสินค้า", "Scan a barcode or type a product name") : L("ค้นหาเมนู", "Search the menu")}
+              aria-label={L("ค้นหาสินค้า", "Search products")}
+            />
+            {q && <button className="btn ghost btn-icon" onClick={() => { setQ(""); searchRef.current?.focus(); }} aria-label={L("ล้าง", "Clear")}><X size={18} /></button>}
+            <button className={`btn btn-icon ${soldOutMode ? "accent" : "ghost"}`} onClick={() => setSoldOutMode((v) => !v)} title={L("ตั้งสินค้าหมด/มีขาย", "Mark items sold out / available")}>
+              {L("หมด", "Out")}
+            </button>
+          </div>
+          {soldOutMode && <div className="alert warn" style={{ marginBottom: 10 }}>{L("โหมดตั้งสินค้าหมด: แตะสินค้าเพื่อสลับ หมด ↔ มีขาย แล้วกดปุ่ม \"หมด\" อีกครั้งเพื่อกลับไปขาย", "Sold-out mode: tap an item to toggle it, then press the button again to return to selling")}</div>}
+
+          {categories.length > 0 && (
+            <div className="chips" role="group" aria-label={L("หมวด", "Categories")}>
+              <button className="chip" aria-pressed={cat === "all"} onClick={() => setCat("all")}>{L("ทั้งหมด", "All")}</button>
+              {categories.map((c) => <button key={c.id} className="chip" aria-pressed={cat === c.id} onClick={() => setCat(c.id)}>{pickName(c, lang)}</button>)}
+              {hasUncategorized && <button className="chip" aria-pressed={cat === "none"} onClick={() => setCat("none")}>{L("อื่น ๆ", "Other")}</button>}
+            </div>
+          )}
+
+          {products.length === 0 ? (
+            <div className="card empty">
+              <p>{L("ยังไม่มีสินค้า/เมนูในร้านนี้", "This shop has no products yet")}</p>
+              {canManage && <Link className="btn" href="/products">{L("เพิ่มสินค้า/เมนู", "Add products")}</Link>}
+            </div>
+          ) : (
+            <div className="grid-items">
+              {shown.map((p) => (
+                <button key={p.id} className={`item-btn${p.soldOut ? " sold-out" : ""}`} onClick={() => tap(p)} disabled={p.soldOut && !soldOutMode}>
+                  {!!qtyOf.get(p.id) && <span className="qty-pill">{qtyOf.get(p.id)}</span>}
+                  <span className="nm">{pickName(p, lang)}</span>
+                  <span className="row between">
+                    <span className="pr num">{fmtBaht(p.price)}</span>
+                    {p.soldOut && <span className="tag">{L("หมด", "Sold out")}</span>}
+                  </span>
+                </button>
+              ))}
+              {!soldOutMode && (
+                <button className="item-btn custom" onClick={() => setCustom(true)}>
+                  <span className="nm"><Plus size={16} style={{ verticalAlign: -3 }} /> {L("ใส่ราคาเอง", "Custom amount")}</span>
+                  <span className="muted small">{L("รายการที่ไม่มีในเมนู", "Item not on the menu")}</span>
+                </button>
+              )}
+              {shown.length === 0 && <div className="muted" style={{ gridColumn: "1 / -1", padding: 12 }}>{L("ไม่พบสินค้าที่ค้นหา", "No matching products")}</div>}
+            </div>
+          )}
+        </div>
+
+        <aside className={`cart${cartOpen ? " open" : ""}`} aria-label={L("ตะกร้า", "Cart")}>
+          <div className="cart-head">
+            <h2>{L("รายการขาย", "Current sale")} {count > 0 && <span className="badge brand">{count}</span>}</h2>
+            {cart.length > 0 && <button className="link-btn" onClick={() => { if (confirm(L("ล้างรายการทั้งหมด?", "Clear the whole sale?"))) reset(); }}>{L("ล้าง", "Clear")}</button>}
+            <button className="btn ghost sm btn-icon cart-close" onClick={() => setCartOpen(false)} aria-label={L("ปิด", "Close")} style={{ display: cartOpen ? undefined : "none" }}><X size={16} /></button>
+          </div>
+          <div className="cart-lines">
+            {cart.length === 0 && <div className="empty small">{retail ? <><ScanBarcode size={22} /><br />{L("สแกนหรือแตะสินค้าเพื่อเริ่มขาย", "Scan or tap a product to start")}</> : L("แตะเมนูเพื่อเริ่มขาย", "Tap an item to start")}</div>}
+            {cart.map((l) => (
+              <div className="cart-line" key={l.key}>
+                <div>
+                  <div className="nm">{pickName(l, lang)}</div>
+                  <div className="muted small num">{fmtBaht(l.price)} × {l.qty} = <b>{fmtBaht(l.price * l.qty)}</b></div>
+                  <button className="link-btn" onClick={() => editNote(l.key)}>{l.note ? L("แก้หมายเหตุ", "Edit note") : L("+ หมายเหตุ", "+ Note")}</button>
+                </div>
+                <div className="stepper">
+                  <button onClick={() => setQty(l.key, -1)} aria-label={L("ลด", "Less")}>{l.qty === 1 ? <Trash2 size={15} /> : "−"}</button>
+                  <span className="num">{l.qty}</span>
+                  <button onClick={() => setQty(l.key, 1)} aria-label={L("เพิ่ม", "More")}>+</button>
+                </div>
+                {l.note && <div className="note">※ {l.note}</div>}
+              </div>
+            ))}
+          </div>
+          <div className="cart-foot">
+            {!retail && (
+              <div className={`form-grid${tables.length > 0 ? " two" : ""}`}>
+                {tables.length > 0 && (
+                  <select value={tableId} onChange={(e) => setTableId(e.target.value)} aria-label={L("โต๊ะ", "Table")}>
+                    <option value="">{L("ไม่ระบุโต๊ะ / กลับบ้าน", "No table / takeaway")}</option>
+                    {tables.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
+                  </select>
+                )}
+                <input value={note} onChange={(e) => setNote(e.target.value)} maxLength={200} placeholder={L("หมายเหตุบิล", "Order note")} aria-label={L("หมายเหตุบิล", "Order note")} />
+              </div>
+            )}
+            <div className="total-row">
+              <span className="muted">{L("รวม", "Total")}</span>
+              <span className="big num">{fmtBaht(total)}</span>
+            </div>
+            {err && <div className="alert error">{err}</div>}
+            <div className="row" style={{ flexWrap: "nowrap" }}>
+              {!retail && (
+                <button className="btn ghost lg grow" disabled={cart.length === 0 || busy} onClick={openBill}>
+                  {shop.useKitchen ? L("ส่งครัว จ่ายทีหลัง", "Send, pay later") : L("เปิดบิล จ่ายทีหลัง", "Open bill")}
+                </button>
+              )}
+              <button className="btn lg grow" disabled={cart.length === 0 || busy} onClick={() => { setErr(""); setPaying(true); }}>{L("รับเงิน", "Pay")}</button>
+            </div>
+          </div>
+        </aside>
+      </div>
+
+      {count > 0 && !cartOpen && (
+        <button className="btn lg cart-fab no-print" onClick={() => setCartOpen(true)}>
+          <span className="row"><ShoppingCart size={20} /> {count} {L("รายการ", "items")}</span>
+          <span className="num">{fmtBaht(total)}</span>
+        </button>
+      )}
+
+      {paying && (
+        <PayModal lang={lang} title={L("รับเงิน", "Take payment")} subtotal={total} hasPromptpay={shop.hasPromptpay} onConfirm={submit} onClose={() => setPaying(false)} />
+      )}
+
+      {custom && (
+        <CustomItem
+          lang={lang}
+          onClose={() => setCustom(false)}
+          onAdd={(name, price) => {
+            setCart((prev) => [...prev, { key: `c-${Date.now()}`, name, nameEn: "", price, qty: 1, note: "" }]);
+            setCustom(false);
+          }}
+        />
+      )}
+
+      {done && (
+        <div className="modal-back">
+          <div className="modal center">
+            <h2>{done.paid ? L("รับเงินแล้ว", "Payment taken") : L("เปิดบิลแล้ว", "Bill opened")} {orderNo(done.number)}</h2>
+            <div className="pay-total">
+              <div className="amt num">{fmtBaht(done.total)}</div>
+              {done.change !== null && done.change > 0 && <div className="change-box"><span>{L("เงินทอน", "Change")}</span><span className="num">{fmtBaht(done.change)}</span></div>}
+            </div>
+            <div className="row" style={{ justifyContent: "center" }}>
+              {done.paid && <button className="btn ghost" onClick={() => print(done.orderId, "receipt")}><Printer size={17} /> {L("ใบเสร็จ", "Receipt")}</button>}
+              {!retail && <button className="btn ghost" onClick={() => print(done.orderId, "kitchen")}><Printer size={17} /> {L("ใบครัว", "Kitchen slip")}</button>}
+            </div>
+            <div className="modal-actions">
+              <button className="btn lg" autoFocus onClick={() => { setDone(null); if (retail) searchRef.current?.focus(); }}>{L("ขายต่อ", "Next sale")}</button>
+            </div>
+          </div>
+        </div>
+      )}
+    </>
+  );
+}
+
+function CustomItem({ lang, onAdd, onClose }: { lang: Lang; onAdd: (name: string, price: number) => void; onClose: () => void }) {
+  const L = makeL(lang);
+  const [name, setName] = useState("");
+  const [price, setPrice] = useState("");
+  const p = round2(Number(price));
+  const valid = name.trim().length > 0 && price !== "" && Number.isFinite(p) && p >= 0 && p <= 1_000_000;
+  return (
+    <div className="modal-back" onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
+      <form className="modal" onSubmit={(e) => { e.preventDefault(); if (valid) onAdd(name.trim().slice(0, 80), p); }}>
+        <h2>{L("ใส่ราคาเอง", "Custom amount")}</h2>
+        <div className="form-grid">
+          <div>
+            <label htmlFor="cname">{L("ชื่อรายการ", "Item name")}</label>
+            <input id="cname" value={name} onChange={(e) => setName(e.target.value)} maxLength={80} autoFocus />
+          </div>
+          <div>
+            <label htmlFor="cprice">{L("ราคา (บาท)", "Price (THB)")}</label>
+            <input id="cprice" inputMode="decimal" value={price} onChange={(e) => setPrice(e.target.value.replace(/[^0-9.]/g, ""))} />
+          </div>
+        </div>
+        <div className="modal-actions">
+          <button type="button" className="btn ghost" onClick={onClose}>{L("ยกเลิก", "Cancel")}</button>
+          <button className="btn" disabled={!valid}>{L("ใส่ตะกร้า", "Add")}</button>
+        </div>
+      </form>
+    </div>
+  );
+}

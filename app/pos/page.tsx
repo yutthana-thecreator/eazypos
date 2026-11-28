@@ -1,0 +1,32 @@
+import { prisma } from "@/lib/db";
+import { requirePage } from "@/lib/context";
+import { can } from "@/lib/roles";
+import { getLang } from "@/lib/i18n-server";
+import { validPromptpayId } from "@/lib/promptpay";
+import PosClient from "./PosClient";
+
+export const dynamic = "force-dynamic";
+
+export default async function PosPage() {
+  const ctx = await requirePage("sell");
+  const { shop } = ctx;
+  const [categories, products, tables] = await Promise.all([
+    prisma.category.findMany({ where: { shopId: shop.id }, orderBy: { sortOrder: "asc" }, select: { id: true, name: true, nameEn: true } }),
+    prisma.product.findMany({
+      where: { shopId: shop.id, active: true },
+      orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
+      select: { id: true, name: true, nameEn: true, price: true, categoryId: true, barcode: true, soldOut: true },
+    }),
+    prisma.diningTable.findMany({ where: { shopId: shop.id, active: true }, orderBy: { sortOrder: "asc" }, select: { id: true, name: true } }),
+  ]);
+  return (
+    <PosClient
+      lang={await getLang()}
+      shop={{ shopType: shop.shopType, useKitchen: shop.useKitchen, hasPromptpay: validPromptpayId(shop.promptpayId) }}
+      categories={categories}
+      products={products}
+      tables={tables}
+      canManage={can(ctx.role, "manage")}
+    />
+  );
+}

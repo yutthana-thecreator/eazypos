@@ -1,0 +1,32 @@
+# dependencies
+/node_modules
+
+# next.js
+/.next
+/out
+next-env.d.ts
+
+*.db
+*.db-journal
+
+# env (ห้าม commit ความลับ — ตั้งค่าจริงใน Vercel dashboard)
+.env
+.env*.local
+
+# misc
+.DS_Store
+*.log
+
+.vercel
+.env*
+!.env.example
+
+# build cache
+tsconfig.tsbuildinfo
+
+# claude code (local) — ยกเว้น settings.json + hooks/ + skills/ ที่ใช้ร่วมกันทุก session
+.claude/*
+!.claude/settings.json
+!.claude/hooks/
+!.claude/skills/
+
