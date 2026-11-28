@@ -8,7 +8,7 @@
 - ฐานข้อมูล: Supabase project `eazypos` (ref `fhfolpgzuedebmdrgdor`, ทีม TaoKonnex, สิงคโปร์) · รัน `2026-11-28-init.sql` + `2026-11-28-app-role-rls.sql` แล้ว
 - แอปต่อด้วย role `eazypos_app` ผ่าน pooler `aws-0-ap-southeast-1` (aws-1 ใช้ไม่ได้ — tenant not found)
 - ทดสอบบนเว็บจริงด้วยบัญชีทดสอบ 9 ข้อผ่าน (สมัคร ขาย QR สั่ง ตัดสต็อก รายงาน) แล้วลบบัญชีทดสอบทิ้ง
-- env ที่ตั้งแล้ว: DATABASE_URL · DIRECT_URL · AUTH_SECRET · CRON_SECRET · NEXT_PUBLIC_APP_URL
+- env ที่ตั้งแล้ว: DATABASE_URL · DIRECT_URL · AUTH_SECRET · CRON_SECRET · NEXT_PUBLIC_APP_URL · ADMIN_EMAIL · ADMIN_PASSWORD · PROMPTPAY_ID (ทดสอบล็อกอิน /admin บนเว็บจริงผ่าน 2026-11-28)
 
 ## เสร็จแล้ว (ทดสอบในเครื่องพัฒนา)
 
@@ -21,7 +21,7 @@
 ## ยังไม่ได้ทำ / ต้องให้เจ้าของตัดสิน
 
 - **ราคาและลิมิตแพ็ก** ใน `lib/plans.ts` (199 / 399 บาท) เป็นค่าตั้งต้น **เจ้าของยังไม่ได้ยืนยัน**
-- **env ที่ยังไม่ได้ตั้ง** (ต้องได้ค่าจากเจ้าของ): `ADMIN_EMAIL` + `ADMIN_PASSWORD` (เข้า /admin ยืนยันค่าแพ็ก) · `PROMPTPAY_ID` (รับค่าแพ็ก) · `RESEND_API_KEY` + `EMAIL_FROM` (ลืมรหัสผ่าน)
+- **env ที่ยังไม่ได้ตั้ง:** `RESEND_API_KEY` + `EMAIL_FROM` (ลืมรหัสผ่าน / แจ้งแอดมินเมื่อร้านแจ้งโอน) — คีย์ของ OneCloudStay เป็น sensitive คัดลอกข้ามโปรเจกต์ไม่ได้ เจ้าของต้องสร้างคีย์ใหม่ใน Resend
 - โดเมนของตัวเอง (ตอนนี้ใช้ eazypos-seven.vercel.app — เปลี่ยนโดเมนต้องแก้ NEXT_PUBLIC_APP_URL และพิมพ์ป้าย QR โต๊ะใหม่)
 - ยังไม่เคยทดสอบ: พิมพ์กับเครื่องพิมพ์ความร้อนจริง · สแกน PromptPay QR ด้วยแอปธนาคารจริง · เครื่องสแกนบาร์โค้ดจริง · ส่งอีเมลผ่าน Resend
 - หน้าเงื่อนไขการใช้บริการ / นโยบายความเป็นส่วนตัว (ต้องมีก่อนเปิดขาย)
