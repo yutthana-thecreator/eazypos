@@ -4,7 +4,7 @@
 
 ## ขึ้นระบบจริงแล้ว (2026-11-28)
 
-- เว็บ: **https://eazypos-seven.vercel.app** · Vercel project `eazypos` (ทีม yutthana-thecreator's projects, region sin1) · push เข้า `main` = deploy production
+- เว็บ: **https://www.ezypos.co** (ezypos.co → 308 ไป www · ของเดิม eazypos-seven.vercel.app ยังใช้ได้) · Vercel project `eazypos` (ทีม yutthana-thecreator's projects, region sin1) · push เข้า `main` = deploy production
 - ฐานข้อมูล: Supabase project `eazypos` (ref `fhfolpgzuedebmdrgdor`, ทีม TaoKonnex, สิงคโปร์) · รัน `2026-11-28-init.sql` + `2026-11-28-app-role-rls.sql` แล้ว
 - แอปต่อด้วย role `eazypos_app` ผ่าน pooler `aws-0-ap-southeast-1` (aws-1 ใช้ไม่ได้ — tenant not found)
 - ทดสอบบนเว็บจริงด้วยบัญชีทดสอบ 9 ข้อผ่าน (สมัคร ขาย QR สั่ง ตัดสต็อก รายงาน) แล้วลบบัญชีทดสอบทิ้ง
@@ -23,8 +23,8 @@
 ## ยังไม่ได้ทำ / ต้องให้เจ้าของตัดสิน
 
 - **ราคาและลิมิตแพ็ก** ใน `lib/plans.ts` (199 / 399 บาท) เป็นค่าตั้งต้น **เจ้าของยังไม่ได้ยืนยัน**
-- **อีเมลยังส่งไม่ได้:** ตั้ง `RESEND_API_KEY` (เจ้าของใส่เอง) + `EMAIL_FROM=EazyPOS <no-reply@ezypos.co>` แล้ว แต่ Resend ตอบ 403 "ezypos.co domain is not verified" (2026-11-28) → ต้องเพิ่ม/ยืนยันโดเมน ezypos.co ที่ resend.com/domains (ตั้ง DNS)
-- โดเมนของตัวเอง (ตอนนี้ใช้ eazypos-seven.vercel.app — เปลี่ยนโดเมนต้องแก้ NEXT_PUBLIC_APP_URL และพิมพ์ป้าย QR โต๊ะใหม่)
+- **โดเมน ezypos.co** (2026-11-28): DNS อยู่ที่ Namecheap (Advanced DNS) · A `@` 216.150.1.1 + CNAME `www` → Vercel · TXT `resend._domainkey` + CNAME `send`/`rsend` + TXT `_dmarc` → Resend (region Tokyo) · `NEXT_PUBLIC_APP_URL=https://www.ezypos.co` แล้ว redeploy · ป้าย QR โต๊ะที่พิมพ์ก่อนหน้านี้ชี้ไปโดเมนเก่า (ยังใช้ได้ แต่ควรพิมพ์ใหม่)
+- **อีเมล:** `RESEND_API_KEY` + `EMAIL_FROM=EazyPOS <no-reply@ezypos.co>` ตั้งแล้ว · ใส่ DNS ของ Resend แล้ว รอ Resend ยืนยันโดเมน → จากนั้นทดสอบ "ลืมรหัสผ่าน" บนเว็บจริง
 - ยังไม่เคยทดสอบ: พิมพ์กับเครื่องพิมพ์ความร้อนจริง · สแกน PromptPay QR ด้วยแอปธนาคารจริง · เครื่องสแกนบาร์โค้ดจริง · ส่งอีเมลผ่าน Resend
 - หน้าเงื่อนไขการใช้บริการ / นโยบายความเป็นส่วนตัว (ต้องมีก่อนเปิดขาย)
 - รายการที่ตั้งใจเลื่อนไปเฟสถัดไป ดู `CLAUDE.md` ข้อ 7
