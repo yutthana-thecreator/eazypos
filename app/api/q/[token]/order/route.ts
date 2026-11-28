@@ -1,7 +1,8 @@
 import { prisma } from "@/lib/db";
 import { apiError, readJson, str } from "@/lib/context";
 import { fail, ok } from "@/lib/http";
-import { createOrder, parseLines } from "@/lib/orders";
+import { createOrder, parseLines, PAY_INTENTS, type PayIntent } from "@/lib/orders";
+import { validPromptpayId } from "@/lib/promptpay";
 import { MAX_PENDING_PER_TABLE, tableByToken } from "@/lib/qr";
 import { rateLimited, recordRate } from "@/lib/rateLimit";
 
@@ -21,8 +22,15 @@ export async function POST(req: Request, { params }: { params: Promise<{ token: 
 
     const b = await readJson(req);
     const lines = parseLines(b.lines, false);
+    // ร้านตั้ง "จ่ายก่อนส่งครัว" → ลูกค้าต้องเลือกวิธีจ่าย (PromptPay ได้เฉพาะร้านที่ตั้งเลขไว้)
+    let payIntent: PayIntent | null = null;
+    if (table.shop.qrPayMode === "before") {
+      payIntent = (PAY_INTENTS as readonly string[]).includes(String(b.payIntent)) ? (b.payIntent as PayIntent) : null;
+      if (!payIntent) return apiError("กรุณาเลือกวิธีชำระเงิน");
+      if (payIntent === "promptpay" && !validPromptpayId(table.shop.promptpayId)) return apiError("ร้านยังไม่เปิดรับ PromptPay กรุณาเลือกจ่ายเงินสดที่เคาน์เตอร์");
+    }
     const order = await prisma.$transaction((tx) =>
-      createOrder(tx, { shop: table.shop, lines, source: "qr", fromCustomer: true, table: { id: table.id, name: table.name }, note: str(b.note, 200) }),
+      createOrder(tx, { shop: table.shop, lines, source: "qr", fromCustomer: true, table: { id: table.id, name: table.name }, note: str(b.note, 200), payIntent }),
     );
     await recordRate("qrOrder", table.id);
     return ok({ orderId: order.id, number: order.number });

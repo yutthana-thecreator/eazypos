@@ -15,6 +15,10 @@ type Props = {
   /** คืนข้อความ error (หรือ null ถ้าสำเร็จ — ผู้เรียกปิด modal เอง) */
   onConfirm: (c: PayChoice) => Promise<string | null>;
   onClose: () => void;
+  /** วิธีชำระที่เลือกไว้ก่อน (เช่น ลูกค้าเลือกมาจาก QR) */
+  initialMethod?: PayChoice["method"];
+  /** ข้อความเตือนด้านบน (เช่น ลูกค้าแจ้งโอนแล้ว) */
+  note?: string;
 };
 
 // ปุ่มเงินสดด่วน: พอดี + ธนบัตรที่ปัดขึ้นจากยอด
@@ -27,9 +31,9 @@ function quickCash(total: number): number[] {
   return [...out].sort((a, b) => a - b).slice(0, 3);
 }
 
-export default function PayModal({ lang, title, subtotal, hasPromptpay, onConfirm, onClose }: Props) {
+export default function PayModal({ lang, title, subtotal, hasPromptpay, onConfirm, onClose, initialMethod, note }: Props) {
   const L = makeL(lang);
-  const [method, setMethod] = useState<PayChoice["method"]>("cash");
+  const [method, setMethod] = useState<PayChoice["method"]>(initialMethod ?? "cash");
   const [discountText, setDiscountText] = useState("");
   const [cashText, setCashText] = useState("");
   const [qr, setQr] = useState<{ amount: number; url: string } | null>(null);
@@ -82,6 +86,7 @@ export default function PayModal({ lang, title, subtotal, hasPromptpay, onConfir
     <div className="modal-back">
       <div className="modal" role="dialog" aria-modal="true" aria-label={title}>
         <h2>{title}</h2>
+        {note && <div className="alert warn" style={{ marginBottom: 8 }}>{note}</div>}
         <div className="pay-total">
           <div className="muted small">{L("ยอดที่ต้องชำระ", "Amount due")}</div>
           <div className="amt num">{fmtBaht(total)}</div>

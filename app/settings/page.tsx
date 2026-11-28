@@ -15,7 +15,7 @@ export default async function SettingsPage() {
       lang={await getLang()}
       shop={{
         id: shop.id, name: shop.name, shopType: shop.shopType, address: shop.address, phone: shop.phone, taxId: shop.taxId, promptpayId: shop.promptpayId,
-        receiptFooter: shop.receiptFooter, paperWidth: shop.paperWidth, vatRate: shop.vatRate, useKitchen: shop.useKitchen, qrOrdering: shop.qrOrdering,
+        receiptFooter: shop.receiptFooter, paperWidth: shop.paperWidth, vatRate: shop.vatRate, useKitchen: shop.useKitchen, qrOrdering: shop.qrOrdering, qrPayMode: shop.qrPayMode,
       }}
       shops={shops}
       maxShops={getPlan(ctx.org.plan).maxShops}

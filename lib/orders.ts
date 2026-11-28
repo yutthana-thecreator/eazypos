@@ -113,7 +113,12 @@ export type CreateOrderInput = {
   tableName?: string;
   note?: string;
   staffName?: string;
+  /** ออเดอร์ QR แบบจ่ายก่อน: วิธีที่ลูกค้าเลือก → พนักงานต้อง "รับเงินและส่งครัว" (กดรับเฉย ๆ ไม่ได้) */
+  payIntent?: PayIntent | null;
 };
+
+export const PAY_INTENTS = ["promptpay", "cash"] as const;
+export type PayIntent = (typeof PAY_INTENTS)[number];
 
 export async function createOrder(tx: Tx, o: CreateOrderInput) {
   const ids = [...new Set(o.lines.map((l) => l.productId).filter((x): x is string => !!x))];
@@ -147,6 +152,7 @@ export async function createOrder(tx: Tx, o: CreateOrderInput) {
       total: subtotal,
       note: (o.note ?? "").trim().slice(0, 200),
       staffName: o.staffName ?? "",
+      payIntent: pending ? (o.payIntent ?? null) : null,
       stockDeducted: !pending,
       items: { create: items },
     },
@@ -276,13 +282,36 @@ export async function kitchenAction(tx: Tx, k: { shop: { id: string; useKitchen:
     return;
   }
   if (k.action === "accept") {
-    await tx.order.update({
-      where: { id: order.id },
-      // ร้านที่ไม่ใช้จอครัว: รับแล้วถือว่าจบขั้นครัว เหลือรอรับเงิน
-      data: { kitchenStatus: k.shop.useKitchen ? "new" : "none", stockDeducted: true, staffName: order.staffName || k.byName },
-    });
-    await applyStock(tx, { shopId: k.shop.id, orderId: order.id, orderNumber: order.number, items: order.items, sign: -1, byName: k.byName });
+    // ลูกค้าเลือกจ่ายก่อน → ต้องรับเงินพร้อมรับออเดอร์ (acceptAndPay) ไม่งั้นของเข้าครัวโดยยังไม่ได้เงิน
+    if (order.payIntent && order.status !== "paid") throw new OrderError(`ออเดอร์ ${"#" + String(order.number).padStart(4, "0")} ลูกค้าเลือกจ่ายก่อน — กด "รับเงินและส่งครัว" ที่หน้าบิล`, 409);
+    await markAccepted(tx, k.shop, order, k.byName);
     return;
   }
   await tx.order.update({ where: { id: order.id }, data: { kitchenStatus: flow.to } });
+}
+
+/** รับออเดอร์ QR: เข้าครัว + ตัดสต็อก (ร้านที่ไม่ใช้จอครัว: รับแล้วถือว่าจบขั้นครัว) */
+async function markAccepted(
+  tx: Tx,
+  shop: { id: string; useKitchen: boolean },
+  order: { id: string; number: number; staffName: string; items: { productId: string | null; qty: number }[] },
+  byName: string,
+): Promise<void> {
+  await tx.order.update({
+    where: { id: order.id },
+    data: { kitchenStatus: shop.useKitchen ? "new" : "none", stockDeducted: true, staffName: order.staffName || byName },
+  });
+  await applyStock(tx, { shopId: shop.id, orderId: order.id, orderNumber: order.number, items: order.items, sign: -1, byName });
+}
+
+/** ออเดอร์ QR ที่รอรับ: รับเงินและส่งครัวในขั้นเดียว (ใช้กับออเดอร์จ่ายก่อน · ใช้กับออเดอร์ทั่วไปที่ลูกค้าจ่ายทันทีก็ได้) */
+export async function acceptAndPay(tx: Tx, a: { shop: { id: string; useKitchen: boolean }; orderId: string; method: PaymentMethod; discount: number; cashReceived?: number | null; staffName: string }) {
+  await lockOrders(tx, a.shop.id, [a.orderId]);
+  const order = await tx.order.findFirst({ where: { id: a.orderId, shopId: a.shop.id }, include: { items: true } });
+  if (!order) throw new OrderError("ไม่พบออเดอร์", 404);
+  if (order.status === "void") throw new OrderError("ออเดอร์นี้ถูกยกเลิกแล้ว", 409);
+  if (order.status === "paid") throw new OrderError("ออเดอร์นี้รับเงินไปแล้ว", 409);
+  if (order.kitchenStatus !== "pending") throw new OrderError("ออเดอร์นี้ถูกรับไปแล้ว", 409);
+  await markAccepted(tx, a.shop, order, a.staffName);
+  return payOrders(tx, { shopId: a.shop.id, orderIds: [order.id], method: a.method, discount: a.discount, cashReceived: a.cashReceived, staffName: a.staffName });
 }

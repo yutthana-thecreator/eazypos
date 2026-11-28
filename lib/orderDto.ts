@@ -13,6 +13,10 @@ export type OrderDTO = {
   discount: number;
   total: number;
   paymentMethod: string | null;
+  /** ออเดอร์ QR แบบจ่ายก่อน: วิธีที่ลูกค้าเลือก (promptpay | cash) */
+  payIntent: string | null;
+  /** ลูกค้ากด "โอนแล้ว" เมื่อไร (ISO) */
+  payClaimedAt: string | null;
   note: string;
   staffName: string;
   voidReason: string | null;
@@ -21,9 +25,10 @@ export type OrderDTO = {
   items: OrderItemDTO[];
 };
 
-type OrderRow = Omit<OrderDTO, "createdAt" | "paidAt" | "items"> & {
+type OrderRow = Omit<OrderDTO, "createdAt" | "paidAt" | "payClaimedAt" | "items"> & {
   createdAt: Date;
   paidAt: Date | null;
+  payClaimedAt: Date | null;
   items: OrderItemDTO[];
 };
 
@@ -40,6 +45,8 @@ export function toOrderDto(o: OrderRow): OrderDTO {
     discount: o.discount,
     total: o.total,
     paymentMethod: o.paymentMethod,
+    payIntent: o.payIntent,
+    payClaimedAt: o.payClaimedAt ? o.payClaimedAt.toISOString() : null,
     note: o.note,
     staffName: o.staffName,
     voidReason: o.voidReason,

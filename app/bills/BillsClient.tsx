@@ -29,7 +29,8 @@ export default function BillsClient(p: Props) {
   const L = makeL(p.lang);
   const router = useRouter();
   const [open, setOpen] = useState(p.initialOpen);
-  const [pay, setPay] = useState<{ orders: OrderDTO[]; title: string } | null>(null);
+  // acceptFirst = ออเดอร์ QR ที่รอรับ → รับเงินแล้วส่งครัวในขั้นเดียว
+  const [pay, setPay] = useState<{ orders: OrderDTO[]; title: string; acceptFirst?: boolean; method?: PayChoice["method"]; note?: string } | null>(null);
   const [paid, setPaid] = useState<{ firstOrderId: string; total: number; change: number | null } | null>(null);
   const [err, setErr] = useState("");
   const [busyId, setBusyId] = useState("");
@@ -58,7 +59,8 @@ export default function BillsClient(p: Props) {
   }, [open]);
 
   async function kitchen(o: OrderDTO, action: "accept" | "reject") {
-    if (action === "reject" && !confirm(L(`ปฏิเสธออเดอร์ ${orderNo(o.number)}?`, `Reject order ${orderNo(o.number)}?`))) return;
+    const warnPaid = o.payClaimedAt ? L("\nลูกค้าแจ้งโอนแล้ว — ถ้าเงินเข้าแล้วต้องคืนเงินให้ลูกค้าเอง", "\nThe customer says they paid — refund them yourself if the money arrived") : "";
+    if (action === "reject" && !confirm(L(`ปฏิเสธออเดอร์ ${orderNo(o.number)}?`, `Reject order ${orderNo(o.number)}?`) + warnPaid)) return;
     setBusyId(o.id);
     setErr("");
     const r = await api(`/api/orders/${o.id}/kitchen`, "POST", { action });
@@ -87,6 +89,7 @@ export default function BillsClient(p: Props) {
       method: c.method,
       discount: c.discount,
       cashReceived: c.cashReceived,
+      ...(pay.acceptFirst ? { acceptFirst: true } : {}),
     });
     if (!r.ok || !r.firstOrderId) {
       await reload();
@@ -160,7 +163,25 @@ export default function BillsClient(p: Props) {
                         </div>
                         {renderItems(o)}
                         <div className="total-row"><span className="muted">{L("รวม", "Total")}</span><b className="num" style={{ fontSize: 18 }}>{fmtBaht(o.subtotal)}</b></div>
-                        {pending ? (
+                        {pending && o.payIntent ? (
+                          <>
+                            <div className={`bill-pay-note${o.payClaimedAt ? " claimed" : ""}`}>
+                              {o.payIntent === "cash"
+                                ? L("ลูกค้าเลือกจ่ายเงินสดที่เคาน์เตอร์ — รับเงินแล้วออเดอร์จะเข้าครัว", "Customer will pay cash at the counter — take payment to send it to the kitchen")
+                                : o.payClaimedAt
+                                  ? L(`ลูกค้าแจ้งโอน PromptPay แล้ว (${hhmm(o.payClaimedAt)}) — ตรวจยอดเข้าบัญชีก่อนยืนยัน`, `Customer says PromptPay is paid (${hhmm(o.payClaimedAt)}) — check your bank before confirming`)
+                                  : L("ลูกค้าเลือกจ่าย PromptPay — ยังไม่ได้แจ้งโอน", "Customer chose PromptPay — not marked as paid yet")}
+                            </div>
+                            <div className="row">
+                              <button className="btn grow" disabled={busyId === o.id} onClick={() => setPay({
+                                orders: [o], acceptFirst: true, method: o.payIntent === "promptpay" ? "promptpay" : "cash",
+                                title: `${L("รับเงินและส่งครัว", "Take payment & send")} ${orderNo(o.number)}`,
+                                note: o.payIntent === "promptpay" ? L("ตรวจว่ายอดเข้าบัญชีร้านจริงก่อนกดยืนยัน", "Make sure the money is in your account before confirming") : undefined,
+                              })}>{L("รับเงินและส่งครัว", "Take payment & send")}</button>
+                              <button className="btn danger ghost" disabled={busyId === o.id} onClick={() => kitchen(o, "reject")}>{L("ปฏิเสธ", "Reject")}</button>
+                            </div>
+                          </>
+                        ) : pending ? (
                           <div className="row">
                             <button className="btn grow" disabled={busyId === o.id} onClick={() => kitchen(o, "accept")}>{L("รับออเดอร์", "Accept")}</button>
                             <button className="btn danger ghost" disabled={busyId === o.id} onClick={() => kitchen(o, "reject")}>{L("ปฏิเสธ", "Reject")}</button>
@@ -237,6 +258,8 @@ export default function BillsClient(p: Props) {
           title={pay.title}
           subtotal={round2(pay.orders.reduce((s, o) => s + o.subtotal, 0))}
           hasPromptpay={p.hasPromptpay}
+          initialMethod={pay.method}
+          note={pay.note}
           onConfirm={confirmPay}
           onClose={() => setPay(null)}
         />

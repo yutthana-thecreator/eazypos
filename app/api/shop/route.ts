@@ -31,6 +31,7 @@ export async function PATCH(req: Request) {
         vatRate,
         useKitchen: b.useKitchen === true,
         qrOrdering: b.qrOrdering === true,
+        ...(b.qrPayMode === "before" || b.qrPayMode === "later" ? { qrPayMode: b.qrPayMode } : {}),
       },
     });
     return ok();

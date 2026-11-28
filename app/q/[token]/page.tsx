@@ -4,6 +4,7 @@ import { makeL } from "@/lib/i18n";
 import { getLang } from "@/lib/i18n-server";
 import { tableByToken } from "@/lib/qr";
 import { productImageUrl } from "@/lib/productImage";
+import { validPromptpayId } from "@/lib/promptpay";
 import QMenu from "./QMenu";
 
 export const dynamic = "force-dynamic";
@@ -34,5 +35,6 @@ export default async function QPage({ params }: { params: Promise<{ token: strin
       select: { id: true, name: true, nameEn: true, price: true, categoryId: true, soldOut: true, imageAt: true },
     }),
   ]);
-  return <QMenu lang={lang} token={token} shopName={shop.name} tableName={table.name} categories={categories} products={products.map(({ imageAt, ...p }) => ({ ...p, img: productImageUrl(p.id, imageAt) }))} />;
+  return <QMenu lang={lang} token={token} shopName={shop.name} tableName={table.name} categories={categories}
+    prepay={shop.qrPayMode === "before"} hasPromptpay={validPromptpayId(shop.promptpayId)} products={products.map(({ imageAt, ...p }) => ({ ...p, img: productImageUrl(p.id, imageAt) }))} />;
 }

@@ -105,6 +105,7 @@ model Shop {
   vatRate       Float          @default(0) // 0 = ไม่จด VAT · 7 = ราคารวม VAT แล้ว (แสดงแยกบนใบเสร็จ)
   useKitchen    Boolean        @default(true) // ส่งออเดอร์ขึ้นจอครัว
   qrOrdering    Boolean        @default(true) // เปิดให้ลูกค้าสแกน QR สั่งเอง
+  qrPayMode     String         @default("later") // later = จ่ายทีหลัง · before = ลูกค้าต้องจ่ายก่อนออเดอร์เข้าครัว (PromptPay หรือเงินสดที่เคาน์เตอร์)
   orderSeq      Int            @default(0) // เลขออเดอร์ล่าสุด — เพิ่มแบบ atomic (lib/orders.ts nextOrderNumber)
   createdAt     DateTime       @default(now())
   organization  Organization   @relation(fields: [orgId], references: [id], onDelete: Cascade)
@@ -270,6 +271,8 @@ model Order {
   paidDate      String? // วันที่รับเงิน (เวลาไทย) — รายงานยอดขายนับตามวันนี้
   payRef        String? // จ่ายรวมหลายออเดอร์ (ทั้งโต๊ะ) ใช้ค่าเดียวกัน → พิมพ์ใบเสร็จรวม
   stockDeducted Boolean     @default(false)
+  payIntent     String? // ออเดอร์ QR แบบจ่ายก่อน: promptpay | cash (วิธีที่ลูกค้าเลือก) · null = จ่ายทีหลังตามปกติ
+  payClaimedAt  DateTime? // ลูกค้ากด "โอนแล้ว" (แค่แจ้ง — พนักงานต้องตรวจยอดเข้าเองก่อนยืนยัน)
   staffName     String      @default("")
   note          String      @default("")
   voidReason    String?

@@ -14,7 +14,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ token: s
   if (ids.length === 0) return ok({ orders: [] });
   const orders = await prisma.order.findMany({
     where: { id: { in: ids }, tableId: table.id, source: "qr", createdAt: { gte: new Date(Date.now() - 12 * 3600 * 1000) } },
-    select: { id: true, number: true, status: true, kitchenStatus: true, total: true, items: { select: { name: true, nameEn: true, qty: true } } },
+    select: { id: true, number: true, status: true, kitchenStatus: true, total: true, payIntent: true, payClaimedAt: true, items: { select: { name: true, nameEn: true, qty: true } } },
     orderBy: { number: "desc" },
   });
   return ok({ orders });

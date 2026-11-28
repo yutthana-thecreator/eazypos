@@ -104,6 +104,7 @@ export default function KitchenClient({ lang, useKitchen }: { lang: Lang; useKit
                 <div className="row" style={{ marginBottom: 6 }}>
                   <span className={`badge ${o.kitchenStatus === "pending" ? "warn" : o.kitchenStatus === "ready" ? "ok" : "brand"}`}>{statusLabel[o.kitchenStatus] ?? o.kitchenStatus}</span>
                   {o.status === "paid" && <span className="badge ok">{L("จ่ายแล้ว", "Paid")}</span>}
+                  {o.status === "open" && o.kitchenStatus === "pending" && o.payIntent && <span className="badge danger">{L("รอชำระเงิน", "Awaiting payment")}</span>}
                 </div>
                 <ul>
                   {o.items.map((i) => (
@@ -112,7 +113,13 @@ export default function KitchenClient({ lang, useKitchen }: { lang: Lang; useKit
                 </ul>
                 {o.note && <div className="order-note">※ {o.note}</div>}
                 <div className="row">
-                  {o.kitchenStatus === "pending" && (
+                  {o.kitchenStatus === "pending" && o.payIntent && (
+                    <>
+                      <div className="grow small muted">{L("รอลูกค้าชำระเงิน — ยังไม่ต้องทำ (แคชเชียร์กด \"รับเงินและส่งครัว\" ที่หน้าบิล)", "Waiting for payment — don't start yet (cashier takes payment on Bills)")}</div>
+                      <button className="btn danger ghost sm" disabled={busyId === o.id} onClick={() => act(o, "reject")}>{L("ปฏิเสธ", "Reject")}</button>
+                    </>
+                  )}
+                  {o.kitchenStatus === "pending" && !o.payIntent && (
                     <>
                       <button className="btn grow" disabled={busyId === o.id} onClick={() => act(o, "accept")}>{L("รับออเดอร์", "Accept")}</button>
                       <button className="btn danger ghost" disabled={busyId === o.id} onClick={() => act(o, "reject")}>{L("ปฏิเสธ", "Reject")}</button>

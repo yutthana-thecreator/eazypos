@@ -420,3 +420,9 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 14px; }
 .help-contact.line svg, .help-contact.line span { color: #fff; }
 .help textarea { width: 100%; font: inherit; }
 .support-links { display: flex; flex-direction: column; gap: 8px; align-items: center; margin: 14px 0; }
+/* ออเดอร์ QR แบบจ่ายก่อน */
+.q-pay-box { margin-top: 8px; padding: 10px; border-radius: var(--radius-sm); background: var(--accent-soft); font-size: 14px; }
+.q-pay-box p { margin: 0 0 8px; }
+.q-pay-qr { width: min(260px, 70vw); height: auto; display: block; margin: 0 auto 8px; image-rendering: pixelated; }
+.bill-pay-note { font-size: 13px; padding: 6px 10px; border-radius: var(--radius-sm); background: var(--accent-soft); color: #7c3a06; margin: 6px 0; }
+.bill-pay-note.claimed { background: var(--brand-soft); color: var(--brand-ink); }

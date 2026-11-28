@@ -8,7 +8,7 @@ import { makeL, type Lang } from "@/lib/i18n";
 
 type Shop = {
   id: string; name: string; shopType: string; address: string; phone: string; taxId: string; promptpayId: string;
-  receiptFooter: string; paperWidth: number; vatRate: number; useKitchen: boolean; qrOrdering: boolean;
+  receiptFooter: string; paperWidth: number; vatRate: number; useKitchen: boolean; qrOrdering: boolean; qrPayMode: string;
 };
 
 export default function SettingsClient({ lang, shop, shops, maxShops }: { lang: Lang; shop: Shop; shops: { id: string; name: string }[]; maxShops: number }) {
@@ -112,6 +112,22 @@ export default function SettingsClient({ lang, shop, shops, maxShops }: { lang: 
           <h2 style={{ marginTop: 6 }}>{L("การทำงาน", "Workflow")}</h2>
           <label className="check"><input type="checkbox" checked={f.useKitchen} onChange={(e) => set("useKitchen", e.target.checked)} /> {L("ส่งออเดอร์ขึ้นจอครัว", "Send orders to the kitchen display")}</label>
           <label className="check"><input type="checkbox" checked={f.qrOrdering} onChange={(e) => set("qrOrdering", e.target.checked)} /> {L("เปิดให้ลูกค้าสแกน QR สั่งเอง", "Let customers order by scanning a QR")}</label>
+          {f.qrOrdering && (
+            <div style={{ maxWidth: 460 }}>
+              <label htmlFor="qrpay">{L("การชำระเงินของออเดอร์ QR", "Payment for QR orders")}</label>
+              <select id="qrpay" value={f.qrPayMode} onChange={(e) => set("qrPayMode", e.target.value)}>
+                <option value="later">{L("จ่ายทีหลัง — พนักงานรับออเดอร์ แล้วเก็บเงินตอนท้าย", "Pay later — staff accept, collect payment at the end")}</option>
+                <option value="before">{L("จ่ายก่อนส่งครัว — ลูกค้าสแกนจ่าย PromptPay หรือจ่ายเงินสดที่เคาน์เตอร์ก่อน", "Pay first — customer pays by PromptPay or cash at the counter before cooking")}</option>
+              </select>
+              {f.qrPayMode === "before" && (
+                <div className="muted small" style={{ marginTop: 4 }}>
+                  {f.promptpayId
+                    ? L("ลูกค้าเลือกได้ทั้ง PromptPay และเงินสด · พนักงานกด \"รับเงินและส่งครัว\" ที่หน้าบิลหลังตรวจยอด", "Customers choose PromptPay or cash · staff press \"Take payment & send\" on Bills after checking")
+                    : L("ยังไม่ได้ตั้งเลข PromptPay ด้านบน — ลูกค้าจะเลือกได้แค่เงินสดที่เคาน์เตอร์", "No PromptPay number set above — customers can only choose cash at the counter")}
+                </div>
+              )}
+            </div>
+          )}
 
           {msg && <div className={`alert ${msg.ok ? "success" : "error"}`}>{msg.text}</div>}
           <div><button className="btn" disabled={busy}>{busy ? "..." : L("บันทึก", "Save")}</button></div>

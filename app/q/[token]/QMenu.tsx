@@ -8,10 +8,16 @@ import { fmtBaht, round2 } from "@/lib/money";
 import { orderNo } from "@/lib/orderDto";
 
 type Product = { id: string; name: string; nameEn: string; price: number; categoryId: string | null; soldOut: boolean; img: string | null };
-type Status = { id: string; number: number; status: string; kitchenStatus: string; total: number; items: { name: string; nameEn: string; qty: number }[] };
-type Props = { lang: Lang; token: string; shopName: string; tableName: string; categories: { id: string; name: string; nameEn: string }[]; products: Product[] };
+type Status = { id: string; number: number; status: string; kitchenStatus: string; total: number; payIntent: string | null; payClaimedAt: string | null; items: { name: string; nameEn: string; qty: number }[] };
+type Props = {
+  lang: Lang; token: string; shopName: string; tableName: string; categories: { id: string; name: string; nameEn: string }[]; products: Product[];
+  /** ร้านตั้งให้จ่ายก่อนส่งครัว */
+  prepay: boolean;
+  hasPromptpay: boolean;
+};
+type PayIntent = "promptpay" | "cash";
 
-export default function QMenu({ lang, token, shopName, tableName, categories, products }: Props) {
+export default function QMenu({ lang, token, shopName, tableName, categories, products, prepay, hasPromptpay }: Props) {
   const L = makeL(lang);
   const storeKey = `ep_q_${token}`;
   const [cart, setCart] = useState<Record<string, number>>({});
@@ -21,6 +27,8 @@ export default function QMenu({ lang, token, shopName, tableName, categories, pr
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
   const [orders, setOrders] = useState<Status[]>([]);
+  const [payWith, setPayWith] = useState<PayIntent>(hasPromptpay ? "promptpay" : "cash");
+  const [payQr, setPayQr] = useState<string | null>(null); // orderId ที่กำลังแสดง QR จ่ายเงิน
 
   const byId = useMemo(() => new Map(products.map((p) => [p.id, p])), [products]);
   const lines = Object.entries(cart).filter(([id, q]) => q > 0 && byId.has(id)).map(([id, qty]) => ({ p: byId.get(id)!, qty }));
@@ -50,6 +58,7 @@ export default function QMenu({ lang, token, shopName, tableName, categories, pr
     const r = await api<{ orderId: string }>(`/api/q/${token}/order`, "POST", {
       lines: lines.map((l) => ({ productId: l.p.id, qty: l.qty, note: notes[l.p.id] ?? "" })),
       note,
+      ...(prepay ? { payIntent: payWith } : {}),
     });
     setBusy(false);
     if (!r.ok || !r.orderId) return setErr(r.message ?? "error");
@@ -63,10 +72,27 @@ export default function QMenu({ lang, token, shopName, tableName, categories, pr
     setReview(false);
     await loadStatus();
     window.scrollTo({ top: 0, behavior: "smooth" });
+    if (prepay && payWith === "promptpay") setPayQr(r.orderId);
+  }
+
+  // ออเดอร์จ่ายก่อน: แจ้งโอน / เปลี่ยนวิธีจ่าย / ยกเลิก
+  async function payAction(orderId: string, action: "claim" | "cash" | "promptpay" | "cancel") {
+    if (action === "cancel" && !confirm(L("ยกเลิกออเดอร์นี้?", "Cancel this order?"))) return;
+    const r = await api(`/api/q/${token}/pay`, "POST", { orderId, action });
+    if (!r.ok) alert(r.message ?? "error");
+    if (action !== "promptpay") setPayQr(null);
+    else if (r.ok) setPayQr(orderId);
+    await loadStatus();
   }
 
   const statusText = (o: Status) => {
     if (o.status === "void") return { text: L("ร้านไม่รับออเดอร์นี้ กรุณาสอบถามพนักงาน", "The shop could not take this order — please ask the staff"), cls: "danger" };
+    if (o.kitchenStatus === "pending" && o.payIntent === "promptpay") {
+      return o.payClaimedAt
+        ? { text: L("แจ้งโอนแล้ว รอร้านตรวจยอด", "Payment sent — shop is checking"), cls: "warn" }
+        : { text: L("รอชำระเงิน (PromptPay)", "Waiting for payment (PromptPay)"), cls: "danger" };
+    }
+    if (o.kitchenStatus === "pending" && o.payIntent === "cash") return { text: L("รอชำระเงินสดที่เคาน์เตอร์", "Pay cash at the counter"), cls: "danger" };
     if (o.kitchenStatus === "pending") return { text: L("ส่งแล้ว รอร้านรับออเดอร์", "Sent — waiting for the shop to accept"), cls: "warn" };
     if (o.kitchenStatus === "new") return { text: L("ร้านรับออเดอร์แล้ว", "Order accepted"), cls: "brand" };
     if (o.kitchenStatus === "preparing") return { text: L("กำลังทำ", "Being prepared"), cls: "brand" };
@@ -100,10 +126,28 @@ export default function QMenu({ lang, token, shopName, tableName, categories, pr
               <div className="q-status" key={o.id}>
                 <div className="row between"><b>{L("ออเดอร์", "Order")} {orderNo(o.number)}</b><span className={`badge ${s.cls}`}>{s.text}</span></div>
                 <div className="muted small">{o.items.map((i) => `${pickName(i, lang)} ×${i.qty}`).join(", ")} · {fmtBaht(o.total)}</div>
+                {o.status === "paid" && ["new", "preparing", "ready"].includes(o.kitchenStatus) && <div className="small" style={{ marginTop: 4 }}><span className="badge ok">{L("ชำระเงินแล้ว", "Paid")}</span></div>}
+                {o.status === "open" && o.kitchenStatus === "pending" && o.payIntent && (
+                  <div className="q-pay-box">
+                    {o.payIntent === "cash" ? (
+                      <p>{L(`กรุณาชำระเงินสด ${fmtBaht(o.total)} ที่เคาน์เตอร์ แจ้งเลขออเดอร์ ${orderNo(o.number)} — ร้านจะเริ่มทำหลังรับเงิน`, `Please pay ${fmtBaht(o.total)} cash at the counter and quote order ${orderNo(o.number)} — we start cooking once paid`)}</p>
+                    ) : o.payClaimedAt ? (
+                      <p>{L("ได้รับแจ้งโอนแล้ว ร้านกำลังตรวจยอด จะเริ่มทำทันทีที่ยืนยัน", "We got your payment notice — the shop is checking and will start once confirmed")}</p>
+                    ) : (
+                      <p>{L(`สแกน QR PromptPay จ่าย ${fmtBaht(o.total)} แล้วกด "โอนแล้ว" — ร้านจะเริ่มทำหลังตรวจยอด`, `Scan the PromptPay QR to pay ${fmtBaht(o.total)}, then tap "I've paid" — we start once it's confirmed`)}</p>
+                    )}
+                    <div className="row" style={{ flexWrap: "wrap" }}>
+                      {o.payIntent === "promptpay" && !o.payClaimedAt && <button className="btn sm" onClick={() => setPayQr(o.id)}>{L("แสดง QR จ่ายเงิน", "Show payment QR")}</button>}
+                      {o.payIntent === "promptpay" && !o.payClaimedAt && <button className="btn ghost sm" onClick={() => payAction(o.id, "cash")}>{L("จ่ายเงินสดแทน", "Pay cash instead")}</button>}
+                      {o.payIntent === "cash" && hasPromptpay && <button className="btn ghost sm" onClick={() => payAction(o.id, "promptpay")}>{L("จ่ายผ่าน PromptPay แทน", "Pay by PromptPay instead")}</button>}
+                      {!o.payClaimedAt && <button className="btn danger ghost sm" onClick={() => payAction(o.id, "cancel")}>{L("ยกเลิกออเดอร์", "Cancel order")}</button>}
+                    </div>
+                  </div>
+                )}
               </div>
             );
           })}
-          <div className="muted small">{L("ชำระเงินกับพนักงานหรือที่เคาน์เตอร์", "Please pay the staff or at the counter")}</div>
+          {!prepay && <div className="muted small">{L("ชำระเงินกับพนักงานหรือที่เคาน์เตอร์", "Please pay the staff or at the counter")}</div>}
         </div>
       )}
 
@@ -174,15 +218,67 @@ export default function QMenu({ lang, token, shopName, tableName, categories, pr
                 <input id="qnote" value={note} onChange={(e) => setNote(e.target.value)} maxLength={200} />
               </div>
               <div className="total-row"><span className="muted">{L("รวม", "Total")}</span><span className="big num">{fmtBaht(total)}</span></div>
+              {prepay && (
+                <div>
+                  <label>{L("ชำระเงินก่อนร้านเริ่มทำ", "Pay before we start cooking")}</label>
+                  <div className="seg" role="group" aria-label={L("วิธีชำระเงิน", "Payment method")}>
+                    {hasPromptpay && <button type="button" aria-pressed={payWith === "promptpay"} onClick={() => setPayWith("promptpay")}>{L("สแกนจ่าย PromptPay", "PromptPay QR")}</button>}
+                    <button type="button" aria-pressed={payWith === "cash"} onClick={() => setPayWith("cash")}>{L("เงินสดที่เคาน์เตอร์", "Cash at counter")}</button>
+                  </div>
+                  <div className="muted small" style={{ marginTop: 6 }}>
+                    {payWith === "promptpay"
+                      ? L("กดยืนยันแล้วจะขึ้น QR ให้สแกนจ่ายตามยอด", "After confirming you'll get a QR for the exact amount")
+                      : L("กดยืนยันแล้วไปชำระที่เคาน์เตอร์ แจ้งเลขออเดอร์กับพนักงาน", "After confirming, pay at the counter and quote your order number")}
+                  </div>
+                </div>
+              )}
             </div>
             {err && <div className="alert error" style={{ marginTop: 10 }}>{err}</div>}
             <div className="modal-actions">
               <button className="btn ghost" onClick={() => setReview(false)} disabled={busy}>{L("แก้ไข", "Edit")}</button>
-              <button className="btn lg" onClick={send} disabled={busy || lines.length === 0}>{busy ? "..." : L("ส่งออเดอร์", "Send order")}</button>
+              <button className="btn lg" onClick={send} disabled={busy || lines.length === 0}>
+                {busy ? "..." : !prepay ? L("ส่งออเดอร์", "Send order") : payWith === "promptpay" ? L("ยืนยันและจ่าย", "Confirm & pay") : L("ยืนยันออเดอร์", "Confirm order")}
+              </button>
             </div>
           </div>
         </div>
       )}
+
+      {payQr && <PayQr lang={lang} token={token} orderId={payQr} onClose={() => setPayQr(null)} onAction={(a) => payAction(payQr, a)} />}
+    </div>
+  );
+}
+
+function PayQr({ lang, token, orderId, onClose, onAction }: { lang: Lang; token: string; orderId: string; onClose: () => void; onAction: (a: "claim" | "cash" | "cancel") => void }) {
+  const L = makeL(lang);
+  const [d, setD] = useState<{ qrDataUrl: string; amount: number; number: number } | null>(null);
+  const [err, setErr] = useState("");
+  useEffect(() => {
+    let alive = true;
+    api<{ qrDataUrl: string; amount: number; number: number }>(`/api/q/${token}/pay?orderId=${encodeURIComponent(orderId)}`).then((r) => {
+      if (!alive) return;
+      if (r.ok && r.qrDataUrl) setD({ qrDataUrl: r.qrDataUrl, amount: r.amount ?? 0, number: r.number ?? 0 });
+      else setErr(r.message ?? "error");
+    });
+    return () => { alive = false; };
+  }, [token, orderId]);
+  return (
+    <div className="modal-back" onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
+      <div className="modal center">
+        <h2>{L("สแกนจ่าย PromptPay", "Pay with PromptPay")}{d && ` · ${orderNo(d.number)}`}</h2>
+        {err ? <div className="alert error">{err}</div> : !d ? <div className="muted">...</div> : (
+          <>
+            <div className="pay-total"><div className="amt num">{fmtBaht(d.amount)}</div></div>
+            <img src={d.qrDataUrl} alt="PromptPay QR" className="q-pay-qr" />
+            <p className="muted small">{L("บันทึกภาพหน้าจอ แล้วเปิดแอปธนาคาร → สแกน → เลือกรูปนี้ ก็ได้ · ยอดตรงตามออเดอร์แล้ว", "You can screenshot this and pick it in your banking app · amount is pre-filled")}</p>
+          </>
+        )}
+        <div className="stack" style={{ gap: 8, marginTop: 12 }}>
+          {d && <button className="btn lg block" onClick={() => onAction("claim")}>{L("โอนแล้ว", "I've paid")}</button>}
+          <button className="btn ghost block" onClick={() => onAction("cash")}>{L("เปลี่ยนเป็นจ่ายเงินสดที่เคาน์เตอร์", "Pay cash at the counter instead")}</button>
+          <button className="btn ghost block" onClick={onClose}>{L("ปิด (เปิด QR อีกครั้งได้จากการ์ดออเดอร์)", "Close (reopen the QR from your order card)")}</button>
+        </div>
+      </div>
     </div>
   );
 }

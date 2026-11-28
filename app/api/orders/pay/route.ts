@@ -1,7 +1,7 @@
 import { prisma } from "@/lib/db";
 import { apiError, readJson, requireApi, str } from "@/lib/context";
 import { fail, ok } from "@/lib/http";
-import { payOrders, PAYMENT_METHODS, type PaymentMethod } from "@/lib/orders";
+import { acceptAndPay, payOrders, PAYMENT_METHODS, type PaymentMethod } from "@/lib/orders";
 
 export const runtime = "nodejs";
 
@@ -15,6 +15,15 @@ export async function POST(req: Request) {
     const orderIds = Array.isArray(b.orderIds) ? b.orderIds.filter((x): x is string => typeof x === "string") : [];
     const method = str(b.method, 20) as PaymentMethod;
     if (!PAYMENT_METHODS.includes(method)) return apiError("วิธีชำระเงินไม่ถูกต้อง");
+    const cashReceived = b.cashReceived === undefined || b.cashReceived === null || b.cashReceived === "" ? null : Number(b.cashReceived);
+    // ออเดอร์ QR ที่รอรับ (ลูกค้าจ่ายก่อน) → รับเงินและส่งครัวในขั้นเดียว
+    if (b.acceptFirst === true) {
+      if (orderIds.length !== 1) return apiError("เลือกออเดอร์ที่จะรับเงิน");
+      const r = await prisma.$transaction((tx) =>
+        acceptAndPay(tx, { shop, orderId: orderIds[0], method, discount: Number(b.discount) || 0, cashReceived, staffName: actorName }),
+      );
+      return ok(r);
+    }
     const result = await prisma.$transaction((tx) =>
       payOrders(tx, {
         shopId: shop.id,
