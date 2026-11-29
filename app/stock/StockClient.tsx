@@ -5,6 +5,7 @@ import { useState } from "react";
 import { History, Pencil, Plus, Trash2 } from "lucide-react";
 import { api } from "@/lib/client";
 import { makeL, type Lang } from "@/lib/i18n";
+import Ezy from "../components/Ezy";
 
 type Link = { productId: string; qtyPerSale: number };
 type Item = { id: string; name: string; unit: string; qty: number; lowThreshold: number; links: Link[] };
@@ -98,8 +99,11 @@ export default function StockClient({ lang, items, products }: { lang: Lang; ite
       </div>
 
       {low.length > 0 && (
-        <div className="alert warn" style={{ marginBottom: 12 }}>
-          <b>{L("ใกล้หมด / ติดลบ", "Low / negative")}:</b> {low.map((i) => `${i.name} (${qtyFmt(i.qty)} ${i.unit})`).join(" · ")}
+        <div style={{ marginBottom: 12 }}>
+          <Ezy mood="worried" tone="warn">
+            {L(`ระวังนะครับ ${low[0].name} ใกล้หมดแล้ว`, `Heads up — ${low[0].name} is running low`)}
+            <div className="small"><b>{L("ใกล้หมด / ติดลบ", "Low / negative")}:</b> {low.map((i) => `${i.name} (${qtyFmt(i.qty)} ${i.unit})`).join(" · ")}</div>
+          </Ezy>
         </div>
       )}
 

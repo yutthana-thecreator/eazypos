@@ -10,6 +10,7 @@ import { makeL, pickName, type Lang } from "@/lib/i18n";
 import { fmtBaht, round2 } from "@/lib/money";
 import { orderNo } from "@/lib/orderDto";
 import OptionPicker from "../components/OptionPicker";
+import Ezy from "../components/Ezy";
 import type { OptChoice, OptGroup } from "@/lib/optionTypes";
 
 type Product = { id: string; name: string; nameEn: string; price: number; categoryId: string | null; barcode: string | null; soldOut: boolean; img: string | null; groupIds: string[] };
@@ -304,6 +305,7 @@ export default function PosClient({ lang, shop, optionGroups, categories, produc
       {done && (
         <div className="modal-back">
           <div className="modal center">
+            <div className="ezy-pop"><Ezy mood="saved" tone="happy" col size={72}>{done.paid ? L("บันทึกออเดอร์เรียบร้อยครับ 💚", "Order saved! 💚") : L("เปิดบิลให้แล้วครับ 💚", "Bill opened! 💚")}</Ezy></div>
             <h2>{done.paid ? L("รับเงินแล้ว", "Payment taken") : L("เปิดบิลแล้ว", "Bill opened")} {orderNo(done.number)}</h2>
             {done.queueNo !== null && <div className="stack" style={{ gap: 0, alignItems: "center" }}><span className="muted small">{L("เลขคิว", "Queue no.")}</span><span className="queue-big num">{done.queueNo}</span></div>}
             <div className="pay-total">

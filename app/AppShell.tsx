@@ -8,6 +8,7 @@ import {
 } from "lucide-react";
 import LanguageToggle from "./LanguageToggle";
 import PinPad from "./PinPad";
+import Ezy, { EzyAvatar, type EzyMood } from "./components/Ezy";
 import { api } from "@/lib/client";
 import { makeL, type Lang } from "@/lib/i18n";
 import { can, type Capability, type Role } from "@/lib/roles";
@@ -124,7 +125,7 @@ export default function AppShell(p: Props) {
       <aside className={`side no-print${open ? " open" : ""}`} onTouchStart={onTouchStart} onTouchEnd={onTouchEnd}>
         <div className="side-top">
           <Link href="/pos" className="logo" onClick={() => setOpen(false)}>
-            <span className="logo-mark">E</span>
+            <EzyAvatar mood="hello" size={36} />
             <span>Eazy<b>POS</b></span>
           </Link>
           <button className="side-close" onClick={() => setOpen(false)} aria-label={L("ปิดเมนู", "Close menu")}><X size={20} /></button>
@@ -145,6 +146,7 @@ export default function AppShell(p: Props) {
           </Link>
         ))}
         <div className="side-foot">
+          {can(p.role, "sell") && <BuddyNote lang={p.lang} />}
           <div className="who">
             <strong>{p.actorName}</strong>
             {roleLabel[p.role]}
@@ -267,4 +269,39 @@ function ExitStaff({ lang, onClose }: { lang: Lang; onClose: () => void }) {
       </form>
     </div>
   );
+}
+
+type BuddyData = { low: string[]; lowCount: number; sales: { today: number; orders: number; avg7: number } | null; hour: number };
+
+/** น้อง Ezy ทักในเมนูข้าง: ของใกล้หมด > ปิดร้าน (หลัง 2 ทุ่ม) > ยอดดีกว่าค่าเฉลี่ย 7 วัน > ทักทาย · โหลดใหม่ทุก 5 นาที */
+function BuddyNote({ lang }: { lang: Lang }) {
+  const L = makeL(lang);
+  const [d, setD] = useState<BuddyData | null>(null);
+  useEffect(() => {
+    let alive = true;
+    const load = async () => {
+      const r = await api<BuddyData>("/api/buddy");
+      if (alive && r.ok) setD({ low: r.low ?? [], lowCount: r.lowCount ?? 0, sales: r.sales ?? null, hour: r.hour ?? 12 });
+    };
+    load();
+    const t = setInterval(load, 5 * 60_000);
+    return () => { alive = false; clearInterval(t); };
+  }, []);
+  if (!d) return null;
+  const baht = (n: number) => "฿" + n.toLocaleString("th-TH", { maximumFractionDigits: 2 });
+  let mood: EzyMood = "hello";
+  let tone: "happy" | "warn" | undefined;
+  let msg: React.ReactNode = L("สวัสดีครับ วันนี้ร้านพร้อมขายแล้ว!", "Hi! The shop is ready to sell today!");
+  if (d.lowCount > 0) {
+    mood = "worried"; tone = "warn";
+    const more = d.lowCount - 1;
+    msg = <>{L("ระวังนะครับ ", "Heads up — ")}<b>{d.low[0]}</b>{L(" ใกล้หมดแล้ว", " is running low")}{more > 0 && L(` และอีก ${more} รายการ`, ` (+${more} more)`)} · <Link href="/stock">{L("ดูสต็อก", "Stock")}</Link></>;
+  } else if (d.hour >= 20 || d.hour < 4) {
+    mood = "sleepy";
+    msg = <>{L("วันนี้เหนื่อยหน่อยนะครับ ปิดร้านกันเถอะ", "Long day! Time to close up.")}{d.sales && d.sales.orders > 0 && <> · {L("ยอดวันนี้", "Today")} <b>{baht(d.sales.today)}</b></>}</>;
+  } else if (d.sales && d.sales.today > 0 && d.sales.avg7 > 0 && d.sales.today >= d.sales.avg7) {
+    mood = "happy"; tone = "happy";
+    msg = <>{L("เยี่ยมเลย! วันนี้ยอดขายดีมาก", "Great job! Sales are strong today")} <b>{baht(d.sales.today)}</b></>;
+  }
+  return <Ezy mood={mood} tone={tone} size={38}>{msg}</Ezy>;
 }

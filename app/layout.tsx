@@ -5,6 +5,9 @@ import "@fontsource/ibm-plex-sans-thai/400.css";
 import "@fontsource/ibm-plex-sans-thai/500.css";
 import "@fontsource/ibm-plex-sans-thai/600.css";
 import "@fontsource/ibm-plex-sans-thai/700.css";
+import "@fontsource/prompt/500.css";
+import "@fontsource/prompt/600.css";
+import "@fontsource/prompt/700.css";
 import "./globals.css";
 import AppShell from "./AppShell";
 import LanguageToggle from "./LanguageToggle";
@@ -15,6 +18,7 @@ import { daysLeft, effectivePlan, PLANS, subscriptionState } from "@/lib/plans";
 import { ordersThisMonth } from "@/lib/http";
 import { makeL } from "@/lib/i18n";
 import { getLang } from "@/lib/i18n-server";
+import { EzyAvatar } from "./components/Ezy";
 
 export const metadata: Metadata = {
   title: "EazyPOS — ระบบขายหน้าร้านรายเดือน",
@@ -90,7 +94,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         <header className="site-header no-print">
           <div className="inner">
             <a href={isAdminArea ? "/admin" : "/"} className="logo">
-              <span className="logo-mark">E</span>
+              <EzyAvatar mood="hello" size={34} />
               <span>Eazy<b>POS</b></span>
             </a>
             {isAdminArea && <span className="badge">{L("ผู้ดูแลระบบ", "Admin")}</span>}

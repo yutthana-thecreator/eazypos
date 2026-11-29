@@ -11,6 +11,7 @@ import { api } from "@/lib/client";
 import { shrinkImage } from "@/lib/imageResize";
 import { makeL, type Lang } from "@/lib/i18n";
 import { fmtBaht } from "@/lib/money";
+import Ezy from "../components/Ezy";
 
 type Category = { id: string; name: string; nameEn: string };
 type Product = {
@@ -154,8 +155,8 @@ export default function ProductsClient({ lang, retail, qrOrdering, welcome, cate
       </div>
 
       {welcome && products.length === 0 && (
-        <div className="alert info" style={{ marginBottom: 12 }}>
-          {L("ยินดีต้อนรับสู่ EazyPOS — เริ่มจากเพิ่มสินค้า/เมนูของร้าน แล้วไปที่เมนู \"ขาย\" ได้เลย", "Welcome to EazyPOS — add your products here, then head to \"Sell\".")}
+        <div style={{ marginBottom: 12 }}>
+          <Ezy mood="happy" tone="happy">{L("ยินดีต้อนรับครับ! เริ่มจากเพิ่มสินค้า/เมนูของร้าน แล้วไปที่เมนู \"ขาย\" ได้เลย", "Welcome! Add your products here, then head to \"Sell\".")}</Ezy>
         </div>
       )}
 

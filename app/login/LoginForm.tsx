@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useActionState } from "react";
 import { loginAction } from "./actions";
 import { makeL, type Lang } from "@/lib/i18n";
+import Ezy from "../components/Ezy";
 
 export default function LoginForm({ lang, resetDone = false, support }: { lang: Lang; resetDone?: boolean; support?: React.ReactNode }) {
   const [state, formAction, pending] = useActionState(loginAction, {});
@@ -12,6 +13,7 @@ export default function LoginForm({ lang, resetDone = false, support }: { lang: 
   return (
     <div className="auth-wrap">
       <div className="auth-card">
+        <div className="auth-ezy"><Ezy mood="hello" size={64}>{L("สวัสดีครับ! ผมน้อง Ezy เพื่อนช่วยดูแลร้านของคุณ", "Hi! I'm Ezy, your shop buddy")}</Ezy></div>
         <h1>{L("เข้าสู่ระบบ", "Sign in")}</h1>
         <p className="sub">{L("ล็อกอินครั้งเดียวต่อเครื่อง แล้วให้พนักงานเข้าด้วย PIN", "Sign in once per device, then staff use their PIN")}</p>
         {resetDone && <div className="alert success" style={{ marginBottom: 12 }}>{L("ตั้งรหัสผ่านใหม่แล้ว เข้าสู่ระบบได้เลย", "Password updated. You can sign in now.")}</div>}

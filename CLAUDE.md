@@ -21,6 +21,7 @@ EazyPOS เป็นโค้ดชุดใหม่ ไม่แชร์ฐ�
 | ORM / DB | Prisma 6 · PostgreSQL (Supabase) |
 | ภาษา UI | ไทย/อังกฤษ — เขียนคู่กันตรงจุดที่ใช้: `const L = makeL(lang); L("ขาย", "Sell")` (`lib/i18n.ts`) |
 | คอมเมนต์/commit | ภาษาไทย |
+| ธีม/แบรนด์ | "Friendly Buddy · Playful" — สีเป็นตัวแปรใน `:root` (`app/globals.css`) ห้ามใส่สีตรง ๆ ใหม่ · มาสคอต "น้อง Ezy" ใช้ `<Ezy mood=…>` จาก `app/components/Ezy.tsx` · ข้อความเป็นมิตร ไม่ใช้ศัพท์เทคนิค |
 
 ---
 

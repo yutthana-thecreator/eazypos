@@ -7,6 +7,7 @@ import { makeL } from "@/lib/i18n";
 import { getLang } from "@/lib/i18n-server";
 import { fmtBaht } from "@/lib/money";
 import { PLANS, PLAN_IDS, TRIAL_DAYS } from "@/lib/plans";
+import { EzyAvatar } from "./components/Ezy";
 
 export const dynamic = "force-dynamic";
 
@@ -28,6 +29,8 @@ export default async function HomePage() {
   return (
     <>
       <section className="landing-hero">
+        <div className="hero-ezy" aria-hidden="true"><EzyAvatar mood="hello" size={150} bob /></div>
+        <p className="hero-kicker">{L("👋 น้อง Ezy เพื่อนแสนดีที่ช่วยดูแลร้านของคุณ", "👋 Meet Ezy — your friendly business buddy")}</p>
         <h1>{L("ระบบขายหน้าร้าน ที่ร้านเล็กใช้ได้ตั้งแต่วันแรก", "A point of sale small shops can use from day one")}</h1>
         <p className="lead">{L("EazyPOS สำหรับร้านอาหาร คาเฟ่ และร้านค้าปลีก ใช้บนมือถือ แท็บเล็ต หรือคอมที่มีอยู่ ไม่ต้องซื้อเครื่องเฉพาะ", "EazyPOS for restaurants, cafés and retail shops. Runs on the phone, tablet or computer you already have.")}</p>
         <div className="row">
