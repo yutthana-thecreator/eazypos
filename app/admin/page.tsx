@@ -26,9 +26,9 @@ export default async function AdminPage() {
     prisma.adminAuditLog.findMany({ orderBy: { createdAt: "desc" }, take: 50 }),
   ]);
   const lastByShop = new Map(lastPaid.map((r) => [r.shopId, r]));
-  const stateLabel = { trialing: "ทดลองใช้", active: "ใช้งาน", grace: "ผ่อนผัน", expired: "หมดอายุ" } as const;
-  const stateClass = { trialing: "brand", active: "ok", grace: "warn", expired: "danger" } as const;
-  const counts = { trialing: 0, active: 0, grace: 0, expired: 0 };
+  const stateLabel = { trialing: "ทดลองใช้", active: "ใช้งาน", grace: "ผ่อนผัน", free: "แพ็กฟรี" } as const;
+  const stateClass = { trialing: "brand", active: "ok", grace: "warn", free: "" } as const;
+  const counts = { trialing: 0, active: 0, grace: 0, free: 0 };
   for (const o of orgs) counts[subscriptionState(o)]++;
   const mrr = orgs.filter((o) => ["active", "grace"].includes(subscriptionState(o))).reduce((s, o) => s + getPlan(o.plan).priceTHB, 0);
 
@@ -49,7 +49,7 @@ export default async function AdminPage() {
         <div className="stat"><div className="k">ทดลองใช้</div><div className="v">{counts.trialing}</div></div>
         <div className="stat"><div className="k">จ่ายแล้ว</div><div className="v">{counts.active}</div></div>
         <div className="stat"><div className="k">ผ่อนผัน</div><div className="v">{counts.grace}</div></div>
-        <div className="stat"><div className="k">หมดอายุ</div><div className="v">{counts.expired}</div></div>
+        <div className="stat"><div className="k">แพ็กฟรี (ไม่จ่าย)</div><div className="v">{counts.free}</div></div>
       </div>
 
       <div className="card" style={{ marginBottom: 14 }}>
@@ -91,7 +91,7 @@ export default async function AdminPage() {
                     <td><b>{o.name}</b>{o.suspended && <span className="badge danger" style={{ marginLeft: 6 }}>ระงับ</span>}<div className="muted small">{o.users[0]?.email ?? "-"}</div></td>
                     <td className="small nowrap">{bkkDate(o.createdAt)}</td>
                     <td>{getPlan(o.plan).name.th}</td>
-                    <td><span className={`badge ${stateClass[st]}`}>{stateLabel[st]}</span>{left !== null && st !== "expired" && <div className="muted small">เหลือ {left} วัน</div>}</td>
+                    <td><span className={`badge ${stateClass[st]}`}>{stateLabel[st]}</span>{left !== null && st !== "free" && <div className="muted small">เหลือ {left} วัน</div>}</td>
                     <td className="num">{o.shops.length}</td>
                     <td className="small">{last ? bkkDate(last) : "-"}<div className="muted">{bills.toLocaleString("th-TH")} บิล</div></td>
                     <td className="right"><OrgActions id={o.id} name={o.name} suspended={o.suspended} plans={PLAN_IDS.map((id) => ({ id, name: PLANS[id].name.th }))} /></td>

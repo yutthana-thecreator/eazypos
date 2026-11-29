@@ -5,8 +5,10 @@ import { useState } from "react";
 import { Plus } from "lucide-react";
 import { api } from "@/lib/client";
 import { makeL, type Lang } from "@/lib/i18n";
+import { SHOP_TYPES, SHOP_TYPE_LABEL, shopDefaults, type ShopType } from "@/lib/shopTypes";
 
 type Shop = {
+  useQueue: boolean;
   id: string; name: string; shopType: string; address: string; phone: string; taxId: string; promptpayId: string;
   receiptFooter: string; paperWidth: number; vatRate: number; useKitchen: boolean; qrOrdering: boolean; qrPayMode: string;
 };
@@ -59,9 +61,8 @@ export default function SettingsClient({ lang, shop, shops, maxShops }: { lang: 
             </div>
             <div>
               <label htmlFor="type">{L("ประเภทร้าน", "Shop type")}</label>
-              <select id="type" value={f.shopType} onChange={(e) => set("shopType", e.target.value)}>
-                <option value="restaurant">{L("ร้านอาหาร / คาเฟ่", "Restaurant / café")}</option>
-                <option value="retail">{L("ร้านค้าปลีก", "Retail shop")}</option>
+              <select id="type" value={f.shopType} onChange={(e) => { const t = e.target.value as ShopType; setF((x) => ({ ...x, shopType: t, ...shopDefaults(t) })); }}>
+                {SHOP_TYPES.map((t) => <option key={t} value={t}>{L(SHOP_TYPE_LABEL[t].th, SHOP_TYPE_LABEL[t].en)}</option>)}
               </select>
             </div>
             <div>
@@ -110,7 +111,9 @@ export default function SettingsClient({ lang, shop, shops, maxShops }: { lang: 
           </div>
 
           <h2 style={{ marginTop: 6 }}>{L("การทำงาน", "Workflow")}</h2>
-          <label className="check"><input type="checkbox" checked={f.useKitchen} onChange={(e) => set("useKitchen", e.target.checked)} /> {L("ส่งออเดอร์ขึ้นจอครัว", "Send orders to the kitchen display")}</label>
+          <label className="check"><input type="checkbox" checked={f.useKitchen} onChange={(e) => set("useKitchen", e.target.checked)} /> {L("ส่งออเดอร์ขึ้นจอครัว / จอบาร์", "Send orders to the kitchen / bar display")}</label>
+          <label className="check"><input type="checkbox" checked={f.useQueue} onChange={(e) => set("useQueue", e.target.checked)} /> {L("ใช้เลขคิว (พิมพ์บนใบเสร็จ + จอเรียกคิวให้ลูกค้าดู)", "Use queue numbers (on receipts + a customer queue screen)")}</label>
+          {f.useQueue && !f.useKitchen && <div className="muted small">{L("จอเรียกคิวต้องเปิดจอครัวด้วย — ครัว/บาร์กด \"ทำเสร็จ\" แล้วเลขคิวจะขึ้นว่า พร้อมรับ", "The queue screen needs the kitchen display — numbers show as ready when the kitchen/bar marks them done")}</div>}
           <label className="check"><input type="checkbox" checked={f.qrOrdering} onChange={(e) => set("qrOrdering", e.target.checked)} /> {L("เปิดให้ลูกค้าสแกน QR สั่งเอง", "Let customers order by scanning a QR")}</label>
           {f.qrOrdering && (
             <div style={{ maxWidth: 460 }}>
@@ -148,8 +151,7 @@ export default function SettingsClient({ lang, shop, shops, maxShops }: { lang: 
                 <div>
                   <label htmlFor="btype">{L("ประเภท", "Type")}</label>
                   <select id="btype" value={newType} onChange={(e) => setNewType(e.target.value)}>
-                    <option value="restaurant">{L("ร้านอาหาร / คาเฟ่", "Restaurant / café")}</option>
-                    <option value="retail">{L("ร้านค้าปลีก", "Retail shop")}</option>
+                    {SHOP_TYPES.map((t) => <option key={t} value={t}>{L(SHOP_TYPE_LABEL[t].th, SHOP_TYPE_LABEL[t].en)}</option>)}
                   </select>
                 </div>
                 {branchErr && <div className="alert error">{branchErr}</div>}

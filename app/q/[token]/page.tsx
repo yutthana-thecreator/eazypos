@@ -5,6 +5,7 @@ import { getLang } from "@/lib/i18n-server";
 import { tableByToken } from "@/lib/qr";
 import { productImageUrl } from "@/lib/productImage";
 import { validPromptpayId } from "@/lib/promptpay";
+import { loadShopOptions } from "@/lib/optionLoad";
 import QMenu from "./QMenu";
 
 export const dynamic = "force-dynamic";
@@ -27,14 +28,16 @@ export default async function QPage({ params }: { params: Promise<{ token: strin
     );
   }
   const { shop } = table;
-  const [categories, products] = await Promise.all([
+  const [categories, products, opts] = await Promise.all([
     prisma.category.findMany({ where: { shopId: shop.id }, orderBy: { sortOrder: "asc" }, select: { id: true, name: true, nameEn: true } }),
     prisma.product.findMany({
       where: { shopId: shop.id, active: true, showOnQr: true },
       orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
       select: { id: true, name: true, nameEn: true, price: true, categoryId: true, soldOut: true, imageAt: true },
     }),
+    loadShopOptions(shop.id),
   ]);
   return <QMenu lang={lang} token={token} shopName={shop.name} tableName={table.name} categories={categories}
-    prepay={shop.qrPayMode === "before"} hasPromptpay={validPromptpayId(shop.promptpayId)} products={products.map(({ imageAt, ...p }) => ({ ...p, img: productImageUrl(p.id, imageAt) }))} />;
+    prepay={shop.qrPayMode === "before"} hasPromptpay={validPromptpayId(shop.promptpayId)} optionGroups={opts.groups}
+    products={products.map(({ imageAt, ...p }) => ({ ...p, img: productImageUrl(p.id, imageAt), groupIds: opts.byProduct.get(p.id) ?? [] }))} />;
 }

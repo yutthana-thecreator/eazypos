@@ -36,12 +36,14 @@ export default async function ReceiptPage({ params, searchParams }: { params: Pr
       <div className="receipt-screen">
         <PrintBar lang={lang} auto={sp.auto === "1"} />
         <div className={`receipt ${width}`}>
-          <div className="kitchen-no">{orderNo(first.number)}</div>
+          <div className="kitchen-no">{first.queueNo !== null ? `${L("คิว", "Q")} ${first.queueNo}` : orderNo(first.number)}</div>
+          {first.queueNo !== null && <div className="c">{orderNo(first.number)}</div>}
           <div className="c">{first.tableName || L("ไม่ระบุโต๊ะ", "No table")} · {bkkDateTime(first.createdAt)}</div>
           <hr />
           {first.items.map((i) => (
             <div key={i.id}>
               <div className="kitchen-item">{i.qty} × {i.name}</div>
+              {i.options && <div className="note">{i.options}</div>}
               {i.note && <div className="note">※ {i.note}</div>}
             </div>
           ))}
@@ -75,6 +77,7 @@ export default async function ReceiptPage({ params, searchParams }: { params: Pr
         {shop.taxId && <div className="c">{L("เลขประจำตัวผู้เสียภาษี", "Tax ID")} {shop.taxId}</div>}
         <hr />
         <div className="c"><b>{paid ? L("ใบเสร็จรับเงิน", "Receipt") : L("ใบแจ้งยอด (ยังไม่ชำระ)", "Bill (unpaid)")}</b></div>
+        {head.queueNo !== null && <div className="c"><div>{L("เลขคิว", "Queue no.")}</div><div className="kitchen-no">{head.queueNo}</div></div>}
         {voided && <div className="c"><b>*** {L("ยกเลิกแล้ว", "VOID")} ***</b></div>}
         <table>
           <tbody>
@@ -89,7 +92,7 @@ export default async function ReceiptPage({ params, searchParams }: { params: Pr
           <tbody>
             {items.map((i) => (
               <tr key={i.id}>
-                <td>{i.qty} × {lang === "en" && i.nameEn ? i.nameEn : i.name}{i.qty > 1 && <span> @{fmtBaht(i.price)}</span>}</td>
+                <td>{i.qty} × {lang === "en" && i.nameEn ? i.nameEn : i.name}{i.qty > 1 && <span> @{fmtBaht(i.price)}</span>}{i.options && <div className="note">{i.options}</div>}</td>
                 <td className="r">{fmtBaht(i.price * i.qty)}</td>
               </tr>
             ))}

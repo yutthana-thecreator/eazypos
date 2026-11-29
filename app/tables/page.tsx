@@ -3,7 +3,7 @@ import { headers } from "next/headers";
 import { prisma } from "@/lib/db";
 import { requirePage } from "@/lib/context";
 import { getLang } from "@/lib/i18n-server";
-import { getPlan } from "@/lib/plans";
+import { effectivePlan } from "@/lib/plans";
 import TablesClient from "./TablesClient";
 
 export const dynamic = "force-dynamic";
@@ -22,5 +22,5 @@ export default async function TablesPage() {
       return { id: t.id, name: t.name, active: t.active, url, qr: await QRCode.toDataURL(url, { width: 380, margin: 1, errorCorrectionLevel: "M" }) };
     }),
   );
-  return <TablesClient lang={await getLang()} shopName={shop.name} qrOrdering={shop.qrOrdering} maxTables={getPlan(ctx.org.plan).maxTables} tables={rows} />;
+  return <TablesClient lang={await getLang()} shopName={shop.name} qrOrdering={shop.qrOrdering} maxTables={effectivePlan(ctx.org).maxTables} tables={rows} />;
 }

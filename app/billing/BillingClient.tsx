@@ -5,17 +5,20 @@ import { useState } from "react";
 import { api } from "@/lib/client";
 import { makeL, type Lang } from "@/lib/i18n";
 import { fmtBaht } from "@/lib/money";
-import type { Plan } from "@/lib/plans";
+import type { Plan, SubState } from "@/lib/plans";
 
 type Props = {
   lang: Lang;
   isOwner: boolean;
-  state: "trialing" | "active" | "grace" | "expired";
+  state: SubState;
   daysLeft: number | null;
   endDate: string | null;
   currentPlan: string;
   currentCycle: string;
   plans: Plan[];
+  freePlan: Plan;
+  /** บิลเดือนนี้ (เฉพาะตอนใช้แพ็กฟรี) */
+  freeUsed: number;
   yearlyMonths: number;
   paymentReady: boolean;
   pending: { plan: string; cycle: string; amount: number; date: string } | null;
@@ -25,7 +28,7 @@ type Props = {
 export default function BillingClient(p: Props) {
   const L = makeL(p.lang);
   const router = useRouter();
-  const [plan, setPlan] = useState(p.pending?.plan ?? p.currentPlan);
+  const [plan, setPlan] = useState(p.pending?.plan ?? (p.currentPlan === "free" ? p.plans[0].id : p.currentPlan));
   const [cycle, setCycle] = useState<"monthly" | "yearly">((p.pending?.cycle ?? p.currentCycle) === "yearly" ? "yearly" : "monthly");
   const [qr, setQr] = useState<{ amount: number; url: string } | null>(null);
   const [err, setErr] = useState("");
@@ -33,7 +36,7 @@ export default function BillingClient(p: Props) {
   const [claimed, setClaimed] = useState(false);
 
   const planName = (id: string) => {
-    const x = p.plans.find((pl) => pl.id === id);
+    const x = [...p.plans, p.freePlan].find((pl) => pl.id === id);
     return x ? (p.lang === "en" ? x.name.en : x.name.th) : id;
   };
   const cycleName = (c: string) => (c === "yearly" ? L("รายปี", "Yearly") : L("รายเดือน", "Monthly"));
@@ -43,7 +46,10 @@ export default function BillingClient(p: Props) {
     trialing: L(`ทดลองใช้ฟรี — เหลือ ${p.daysLeft ?? "-"} วัน`, `Free trial — ${p.daysLeft ?? "-"} days left`),
     active: p.endDate ? L(`ใช้งานได้ถึง ${p.endDate}`, `Active until ${p.endDate}`) : L("ใช้งานได้ (ไม่กำหนดวันหมด)", "Active (no end date)"),
     grace: L(`แพ็กหมดอายุเมื่อ ${p.endDate} — ใช้ต่อได้อีก ${p.daysLeft} วัน`, `Plan expired on ${p.endDate} — ${p.daysLeft} grace days left`),
-    expired: L("แพ็กหมดอายุแล้ว — ต่ออายุเพื่อกลับมาขายได้", "Plan expired — renew to start selling again"),
+    free: L(
+      `ใช้แพ็กฟรีอยู่ — ขายต่อได้ แต่จำกัด ${p.freePlan.maxShops} ร้าน · พนักงาน ${p.freePlan.maxStaff} คน · โต๊ะ QR ${p.freePlan.maxTables} จุด · สินค้า ${p.freePlan.maxProducts} รายการ · ${p.freePlan.maxOrdersPerMonth} บิลต่อเดือน (เดือนนี้ใช้ไป ${p.freeUsed})`,
+      `On the Free plan — you can keep selling, limited to ${p.freePlan.maxShops} shop · ${p.freePlan.maxStaff} staff · ${p.freePlan.maxTables} QR tables · ${p.freePlan.maxProducts} products · ${p.freePlan.maxOrdersPerMonth} bills a month (${p.freeUsed} used this month)`,
+    ),
   }[p.state];
 
   async function showQr() {
@@ -70,7 +76,7 @@ export default function BillingClient(p: Props) {
     return (
       <div className="card" style={{ maxWidth: 520 }}>
         <h1>{L("แพ็กเกจ", "Plan")}</h1>
-        <div className={`alert ${p.state === "expired" ? "error" : "info"}`}>{stateText}</div>
+        <div className={`alert ${p.state === "free" ? "warn" : "info"}`}>{stateText}</div>
         <p className="muted" style={{ marginTop: 10 }}>{L("การต่ออายุแพ็กเกจต้องทำโดยเจ้าของร้าน — ออกจากโหมดพนักงานก่อน", "Only the owner can renew the plan — leave staff mode first")}</p>
       </div>
     );
@@ -84,7 +90,7 @@ export default function BillingClient(p: Props) {
           <p className="sub">{L("แพ็กปัจจุบัน", "Current plan")}: <b>{planName(p.currentPlan)}</b></p>
         </div>
       </div>
-      <div className={`alert ${p.state === "expired" ? "error" : p.state === "grace" ? "warn" : "info"}`} style={{ marginBottom: 14 }}>{stateText}</div>
+      <div className={`alert ${p.state === "free" || p.state === "grace" ? "warn" : "info"}`} style={{ marginBottom: 14 }}>{stateText}</div>
 
       {(p.pending || claimed) && (
         <div className="alert success" style={{ marginBottom: 14 }}>

@@ -3,7 +3,10 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
-import { ImagePlus, Pencil, Plus, Trash2 } from "lucide-react";
+import { FileSpreadsheet, ImagePlus, ListChecks, Pencil, Plus, Trash2 } from "lucide-react";
+import OptionGroupsModal from "./OptionGroupsModal";
+import ImportModal from "./ImportModal";
+import type { OptGroup } from "@/lib/optionTypes";
 import { api } from "@/lib/client";
 import { shrinkImage } from "@/lib/imageResize";
 import { makeL, type Lang } from "@/lib/i18n";
@@ -12,22 +15,27 @@ import { fmtBaht } from "@/lib/money";
 type Category = { id: string; name: string; nameEn: string };
 type Product = {
   id: string; name: string; nameEn: string; price: number; cost: number; barcode: string | null; categoryId: string | null;
-  active: boolean; showOnQr: boolean; soldOut: boolean; img: string | null;
+  active: boolean; showOnQr: boolean; soldOut: boolean; img: string | null; groupIds: string[];
   stock: { name: string; qty: number; unit: string; per: number }[];
 };
 type Form = {
   id?: string; name: string; nameEn: string; price: string; cost: string; barcode: string; categoryId: string; active: boolean; showOnQr: boolean; trackStock: boolean; stockQty: string; hasStock: boolean;
   /** รูปเดิมบนเซิร์ฟเวอร์ · newImg = รูปใหม่ที่ย่อแล้ว (ยังไม่อัปโหลด) · removeImg = กดลบรูปเดิม */
   img: string | null; newImg: Blob | null; preview: string | null; removeImg: boolean;
+  /** กลุ่มตัวเลือกเสริมของเมนูนี้ */
+  groupIds: string[];
 };
 
-const blank = (categoryId = ""): Form => ({ name: "", nameEn: "", price: "", cost: "", barcode: "", categoryId, active: true, showOnQr: true, trackStock: false, stockQty: "", hasStock: false, img: null, newImg: null, preview: null, removeImg: false });
+const blank = (categoryId = ""): Form => ({ name: "", nameEn: "", price: "", cost: "", barcode: "", categoryId, active: true, showOnQr: true, trackStock: false, stockQty: "", hasStock: false, img: null, newImg: null, preview: null, removeImg: false, groupIds: [] });
 
-export default function ProductsClient({ lang, retail, qrOrdering, welcome, categories, products }: { lang: Lang; retail: boolean; qrOrdering: boolean; welcome: boolean; categories: Category[]; products: Product[] }) {
+export default function ProductsClient({ lang, retail, qrOrdering, welcome, categories, optionGroups, products }: { lang: Lang; retail: boolean; qrOrdering: boolean; welcome: boolean; categories: Category[]; optionGroups: OptGroup[]; products: Product[] }) {
   const L = makeL(lang);
   const router = useRouter();
   const [form, setForm] = useState<Form | null>(null);
   const [catModal, setCatModal] = useState(false);
+  const [optModal, setOptModal] = useState(false);
+  const [importOpen, setImportOpen] = useState(false);
+  const groupName = (id: string) => optionGroups.find((g) => g.id === id)?.name ?? "";
   const [q, setQ] = useState("");
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
@@ -47,7 +55,7 @@ export default function ProductsClient({ lang, retail, qrOrdering, welcome, cate
     setForm({
       id: p.id, name: p.name, nameEn: p.nameEn, price: String(p.price), cost: p.cost ? String(p.cost) : "", barcode: p.barcode ?? "", categoryId: p.categoryId ?? "",
       active: p.active, showOnQr: p.showOnQr, trackStock: p.stock.length > 0, stockQty: "", hasStock: p.stock.length > 0,
-      img: p.img, newImg: null, preview: null, removeImg: false,
+      img: p.img, newImg: null, preview: null, removeImg: false, groupIds: p.groupIds,
     });
   }
 
@@ -95,7 +103,7 @@ export default function ProductsClient({ lang, retail, qrOrdering, welcome, cate
     setErr("");
     const body = {
       name: form.name, nameEn: form.nameEn, price: form.price, cost: form.cost || 0, barcode: form.barcode, categoryId: form.categoryId,
-      active: form.active, showOnQr: form.showOnQr,
+      active: form.active, showOnQr: form.showOnQr, optionGroupIds: form.groupIds,
       ...(form.trackStock && !form.hasStock ? { trackStock: true, stockQty: form.stockQty || 0 } : {}),
     };
     const r = form.id ? await api(`/api/products/${form.id}`, "PATCH", body) : await api<{ id: string }>("/api/products", "POST", body);
@@ -139,6 +147,8 @@ export default function ProductsClient({ lang, retail, qrOrdering, welcome, cate
         </div>
         <div className="row">
           <button className="btn ghost" onClick={() => setCatModal(true)}>{L("จัดการหมวด", "Categories")}</button>
+          {!retail && <button className="btn ghost" onClick={() => setOptModal(true)}><ListChecks size={17} /> {L("ตัวเลือกเสริม", "Options")}</button>}
+          <button className="btn ghost" onClick={() => setImportOpen(true)}><FileSpreadsheet size={17} /> {L("นำเข้าจาก Excel", "Import from Excel")}</button>
           <button className="btn" onClick={() => { setErr(""); setForm(blank()); }}><Plus size={18} /> {L("เพิ่มสินค้า", "Add product")}</button>
         </div>
       </div>
@@ -190,7 +200,7 @@ export default function ProductsClient({ lang, retail, qrOrdering, welcome, cate
                           <td>
                             <div className="prod-cell">
                               {p.img ? <img src={p.img} alt="" className="prod-thumb" loading="lazy" /> : <span className="prod-thumb empty" aria-hidden="true" />}
-                              <div><b>{p.name}</b>{p.nameEn && <div className="muted small">{p.nameEn}</div>}</div>
+                              <div><b>{p.name}</b>{p.nameEn && <div className="muted small">{p.nameEn}</div>}{p.groupIds.length > 0 && <div className="item-opts">{p.groupIds.map(groupName).filter(Boolean).join(" · ")}</div>}</div>
                             </div>
                           </td>
                           <td className="right num">{fmtBaht(p.price)}</td>
@@ -271,6 +281,23 @@ export default function ProductsClient({ lang, retail, qrOrdering, welcome, cate
                 <input id="pbarcode" value={form.barcode} onChange={(e) => set("barcode", e.target.value)} maxLength={60} placeholder={L("ยิงเครื่องสแกนที่ช่องนี้ได้", "You can scan into this field")} onKeyDown={(e) => { if (e.key === "Enter") e.preventDefault(); }} />
               </div>
             </div>
+            {!retail && (
+              <div style={{ marginTop: 12 }}>
+                <label>{L("ตัวเลือกเสริมของเมนูนี้ (เช่น ความหวาน ขนาด ท็อปปิ้ง)", "Options for this item (e.g. sweetness, size, toppings)")}</label>
+                {optionGroups.length === 0 ? (
+                  <div className="muted small">{L("ยังไม่มีกลุ่มตัวเลือก — สร้างได้ที่ปุ่ม \"ตัวเลือกเสริม\" ด้านบน", "No option groups yet — create them with the \"Options\" button above")}</div>
+                ) : (
+                  <div className="row" style={{ gap: 14 }}>
+                    {optionGroups.map((g) => (
+                      <label key={g.id} className="check">
+                        <input type="checkbox" checked={form.groupIds.includes(g.id)} onChange={(e) => set("groupIds", e.target.checked ? [...form.groupIds, g.id] : form.groupIds.filter((x) => x !== g.id))} />
+                        {g.name}
+                      </label>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
             <div className="stack" style={{ marginTop: 12, gap: 8 }}>
               <label className="check"><input type="checkbox" checked={form.active} onChange={(e) => set("active", e.target.checked)} /> {L("เปิดขาย (แสดงบนหน้าขาย)", "On sale (shown on the sell screen)")}</label>
               {qrOrdering && <label className="check"><input type="checkbox" checked={form.showOnQr} onChange={(e) => set("showOnQr", e.target.checked)} /> {L("แสดงในเมนูที่ลูกค้าสแกน QR", "Show on the customer QR menu")}</label>}
@@ -297,6 +324,8 @@ export default function ProductsClient({ lang, retail, qrOrdering, welcome, cate
         </div>
       )}
 
+      {optModal && <OptionGroupsModal lang={lang} groups={optionGroups} onClose={() => setOptModal(false)} onChanged={() => router.refresh()} />}
+      {importOpen && <ImportModal lang={lang} onClose={() => setImportOpen(false)} onDone={() => router.refresh()} />}
       {catModal && <CategoryModal lang={lang} categories={categories} onClose={() => setCatModal(false)} onChanged={() => router.refresh()} />}
     </>
   );

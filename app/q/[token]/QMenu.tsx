@@ -6,21 +6,29 @@ import { api } from "@/lib/client";
 import { makeL, pickName, type Lang } from "@/lib/i18n";
 import { fmtBaht, round2 } from "@/lib/money";
 import { orderNo } from "@/lib/orderDto";
+import OptionPicker from "../../components/OptionPicker";
+import type { OptChoice, OptGroup } from "@/lib/optionTypes";
 
-type Product = { id: string; name: string; nameEn: string; price: number; categoryId: string | null; soldOut: boolean; img: string | null };
-type Status = { id: string; number: number; status: string; kitchenStatus: string; total: number; payIntent: string | null; payClaimedAt: string | null; items: { name: string; nameEn: string; qty: number }[] };
+type Product = { id: string; name: string; nameEn: string; price: number; categoryId: string | null; soldOut: boolean; img: string | null; groupIds: string[] };
+/** บรรทัดในตะกร้า — เมนูไม่มีตัวเลือก key = productId · มีตัวเลือก key แยกตามชุดตัวเลือก */
+type CartLine = { key: string; productId: string; qty: number; optionIds: string[]; options: string; extra: number };
+type Status = { id: string; number: number; queueNo: number | null; status: string; kitchenStatus: string; total: number; payIntent: string | null; payClaimedAt: string | null; items: { name: string; nameEn: string; qty: number }[] };
 type Props = {
   lang: Lang; token: string; shopName: string; tableName: string; categories: { id: string; name: string; nameEn: string }[]; products: Product[];
   /** ร้านตั้งให้จ่ายก่อนส่งครัว */
   prepay: boolean;
   hasPromptpay: boolean;
+  optionGroups: OptGroup[];
 };
 type PayIntent = "promptpay" | "cash";
 
-export default function QMenu({ lang, token, shopName, tableName, categories, products, prepay, hasPromptpay }: Props) {
+export default function QMenu({ lang, token, shopName, tableName, categories, products, prepay, hasPromptpay, optionGroups }: Props) {
   const L = makeL(lang);
   const storeKey = `ep_q_${token}`;
-  const [cart, setCart] = useState<Record<string, number>>({});
+  const [cart, setCart] = useState<CartLine[]>([]);
+  const [picking, setPicking] = useState<Product | null>(null);
+  const groupById = useMemo(() => new Map(optionGroups.map((g) => [g.id, g])), [optionGroups]);
+  const groupsOf = (p: Product) => p.groupIds.map((id) => groupById.get(id)).filter((g): g is OptGroup => !!g && g.options.length > 0);
   const [notes, setNotes] = useState<Record<string, string>>({});
   const [note, setNote] = useState("");
   const [review, setReview] = useState(false);
@@ -31,8 +39,9 @@ export default function QMenu({ lang, token, shopName, tableName, categories, pr
   const [payQr, setPayQr] = useState<string | null>(null); // orderId ที่กำลังแสดง QR จ่ายเงิน
 
   const byId = useMemo(() => new Map(products.map((p) => [p.id, p])), [products]);
-  const lines = Object.entries(cart).filter(([id, q]) => q > 0 && byId.has(id)).map(([id, qty]) => ({ p: byId.get(id)!, qty }));
-  const total = round2(lines.reduce((s, l) => s + l.p.price * l.qty, 0));
+  const lines = cart.filter((l) => l.qty > 0 && byId.has(l.productId)).map((l) => ({ ...l, p: byId.get(l.productId)!, unit: round2(byId.get(l.productId)!.price + l.extra) }));
+  const total = round2(lines.reduce((s, l) => s + l.unit * l.qty, 0));
+  const qtyOf = (id: string) => cart.filter((l) => l.productId === id).reduce((n, l) => n + l.qty, 0);
   const count = lines.reduce((n, l) => n + l.qty, 0);
 
   // ออเดอร์ที่สั่งจากเครื่องนี้ (จำ id ไว้ในเครื่อง) → ถามสถานะทุก 8 วินาที
@@ -50,13 +59,25 @@ export default function QMenu({ lang, token, shopName, tableName, categories, pr
     return () => clearInterval(t);
   }, [loadStatus]);
 
-  const change = (id: string, d: number) => setCart((c) => ({ ...c, [id]: Math.max(0, Math.min(99, (c[id] ?? 0) + d)) }));
+  // เปลี่ยนจำนวนของบรรทัด (key) · เมนูไม่มีตัวเลือกใช้ key = productId
+  const change = (key: string, d: number) =>
+    setCart((c) => {
+      const has = c.some((l) => l.key === key);
+      const next = has ? c.map((l) => (l.key === key ? { ...l, qty: Math.max(0, Math.min(99, l.qty + d)) } : l)) : d > 0 ? [...c, { key, productId: key, qty: d, optionIds: [], options: "", extra: 0 }] : c;
+      return next.filter((l) => l.qty > 0);
+    });
+  const addWithOptions = (p: Product, ch: OptChoice, qty: number) =>
+    setCart((c) => {
+      const key = `${p.id}|${[...ch.optionIds].sort().join(",")}`;
+      if (c.some((l) => l.key === key)) return c.map((l) => (l.key === key ? { ...l, qty: Math.min(99, l.qty + qty) } : l));
+      return [...c, { key, productId: p.id, qty, optionIds: ch.optionIds, options: ch.text, extra: ch.extra }];
+    });
 
   async function send() {
     setBusy(true);
     setErr("");
     const r = await api<{ orderId: string }>(`/api/q/${token}/order`, "POST", {
-      lines: lines.map((l) => ({ productId: l.p.id, qty: l.qty, note: notes[l.p.id] ?? "" })),
+      lines: lines.map((l) => ({ productId: l.p.id, qty: l.qty, note: notes[l.key] ?? "", optionIds: l.optionIds })),
       note,
       ...(prepay ? { payIntent: payWith } : {}),
     });
@@ -66,7 +87,7 @@ export default function QMenu({ lang, token, shopName, tableName, categories, pr
       const ids = JSON.parse(localStorage.getItem(storeKey) ?? "[]");
       localStorage.setItem(storeKey, JSON.stringify([...(Array.isArray(ids) ? ids : []), r.orderId].slice(-20)));
     } catch { /* เครื่องปิด storage — สั่งสำเร็จแล้ว แค่ดูสถานะย้อนหลังไม่ได้ */ }
-    setCart({});
+    setCart([]);
     setNotes({});
     setNote("");
     setReview(false);
@@ -124,7 +145,7 @@ export default function QMenu({ lang, token, shopName, tableName, categories, pr
             const s = statusText(o);
             return (
               <div className="q-status" key={o.id}>
-                <div className="row between"><b>{L("ออเดอร์", "Order")} {orderNo(o.number)}</b><span className={`badge ${s.cls}`}>{s.text}</span></div>
+                <div className="row between"><b>{L("ออเดอร์", "Order")} {orderNo(o.number)}{o.queueNo !== null && <span className="queue-badge" style={{ marginLeft: 6 }}>{L("คิว", "Queue")} {o.queueNo}</span>}</b><span className={`badge ${s.cls}`}>{s.text}</span></div>
                 <div className="muted small">{o.items.map((i) => `${pickName(i, lang)} ×${i.qty}`).join(", ")} · {fmtBaht(o.total)}</div>
                 {o.status === "paid" && ["new", "preparing", "ready"].includes(o.kitchenStatus) && <div className="small" style={{ marginTop: 4 }}><span className="badge ok">{L("ชำระเงินแล้ว", "Paid")}</span></div>}
                 {o.status === "open" && o.kitchenStatus === "pending" && o.payIntent && (
@@ -157,7 +178,8 @@ export default function QMenu({ lang, token, shopName, tableName, categories, pr
         <section key={g.id || "other"}>
           {g.name && <div className="q-cat">{g.name}</div>}
           {g.items.map((p) => {
-            const qty = cart[p.id] ?? 0;
+            const hasOpts = groupsOf(p).length > 0;
+            const qty = qtyOf(p.id);
             return (
               <div className={`q-item${p.img ? " has-img" : ""}`} key={p.id} style={p.soldOut ? { opacity: 0.5 } : undefined}>
                 {p.img && <img src={p.img} alt="" className="q-img" loading="lazy" />}
@@ -167,6 +189,8 @@ export default function QMenu({ lang, token, shopName, tableName, categories, pr
                 </div>
                 {p.soldOut ? (
                   <span className="badge danger">{L("หมด", "Sold out")}</span>
+                ) : hasOpts ? (
+                  <button className="btn sm" onClick={() => setPicking(p)}>{qty > 0 ? L(`เพิ่ม (${qty})`, `Add (${qty})`) : L("เลือก", "Choose")}</button>
                 ) : qty === 0 ? (
                   <button className="btn sm" onClick={() => change(p.id, 1)}>{L("เพิ่ม", "Add")}</button>
                 ) : (
@@ -198,15 +222,20 @@ export default function QMenu({ lang, token, shopName, tableName, categories, pr
             <h2>{L("ยืนยันรายการ", "Confirm your order")} · {tableName}</h2>
             <div className="stack" style={{ gap: 10 }}>
               {lines.map((l) => (
-                <div key={l.p.id}>
-                  <div className="row between">
-                    <span><b>{l.qty} ×</b> {pickName(l.p, lang)}</span>
-                    <span className="num">{fmtBaht(l.p.price * l.qty)}</span>
+                <div key={l.key}>
+                  <div className="row between" style={{ flexWrap: "nowrap" }}>
+                    <span className="grow">{pickName(l.p, lang)}{l.options && <div className="item-opts">{l.options}</div>}</span>
+                    <div className="stepper">
+                      <button onClick={() => change(l.key, -1)} aria-label={L("ลด", "Less")}>−</button>
+                      <span className="num">{l.qty}</span>
+                      <button onClick={() => change(l.key, 1)} aria-label={L("เพิ่ม", "More")}>+</button>
+                    </div>
+                    <span className="num" style={{ minWidth: 64, textAlign: "right" }}>{fmtBaht(l.unit * l.qty)}</span>
                   </div>
                   <input
                     style={{ minHeight: 38, marginTop: 4 }}
-                    value={notes[l.p.id] ?? ""}
-                    onChange={(e) => setNotes((n) => ({ ...n, [l.p.id]: e.target.value }))}
+                    value={notes[l.key] ?? ""}
+                    onChange={(e) => setNotes((n) => ({ ...n, [l.key]: e.target.value }))}
                     maxLength={120}
                     placeholder={L("หมายเหตุ เช่น ไม่เผ็ด (ไม่บังคับ)", "Note, e.g. no chilli (optional)")}
                     aria-label={`${L("หมายเหตุ", "Note")} ${l.p.name}`}
@@ -242,6 +271,11 @@ export default function QMenu({ lang, token, shopName, tableName, categories, pr
             </div>
           </div>
         </div>
+      )}
+
+      {picking && (
+        <OptionPicker lang={lang} title={pickName(picking, lang)} basePrice={picking.price} groups={groupsOf(picking)}
+          onClose={() => setPicking(null)} onAdd={(c, n) => { addWithOptions(picking, c, n); setPicking(null); }} />
       )}
 
       {payQr && <PayQr lang={lang} token={token} orderId={payQr} onClose={() => setPayQr(null)} onAction={(a) => payAction(payQr, a)} />}

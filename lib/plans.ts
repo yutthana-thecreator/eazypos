@@ -1,8 +1,8 @@
 // ============================================================================
-//  แพ็กเกจ + ลิมิต — นิยามที่นี่ที่เดียว แล้วบังคับใช้ในโค้ด (lib/limits.ts)
+//  แพ็กเกจ + ลิมิต — นิยามที่นี่ที่เดียว แล้วบังคับใช้ในโค้ด (lib/http.ts · lib/billing.ts)
 //  !! ราคา (priceTHB) และลิมิตด้านล่างเป็น "ค่าตั้งต้น" ที่เจ้าของโปรเจกต์ยังไม่ได้ยืนยัน — แก้ที่ไฟล์นี้ที่เดียว
 // ============================================================================
-export type PlanId = "small" | "medium";
+export type PlanId = "free" | "small" | "medium";
 
 export type Plan = {
   id: PlanId;
@@ -11,9 +11,25 @@ export type Plan = {
   maxShops: number; // จำนวนร้าน/สาขา
   maxStaff: number; // พนักงาน (PIN) ต่อร้าน
   maxTables: number; // โต๊ะ/จุดสั่ง QR ต่อร้าน
+  maxProducts: number; // สินค้า/เมนูต่อร้าน
+  maxOrdersPerMonth: number; // บิลต่อร้านต่อเดือน (ไม่นับบิลที่ยกเลิก)
 };
 
+/** ค่าแทน "ไม่จำกัด" (ไม่ใช้ Infinity เพราะส่งเป็น JSON ไปหน้าจอไม่ได้) */
+export const UNLIMITED = 1_000_000;
+
 export const PLANS: Record<PlanId, Plan> = {
+  // แพ็กฟรี = ใช้หลังหมดทดลอง/หมดอายุ (ไม่ต้องจ่าย ใช้ต่อได้แบบจำกัด) · ซื้อไม่ได้ ไม่อยู่ใน PLAN_IDS
+  free: {
+    id: "free",
+    name: { th: "ฟรี", en: "Free" },
+    priceTHB: 0,
+    maxShops: 1,
+    maxStaff: 1,
+    maxTables: 5,
+    maxProducts: 30,
+    maxOrdersPerMonth: 300,
+  },
   small: {
     id: "small",
     name: { th: "ร้านเล็ก", en: "Small" },
@@ -21,6 +37,8 @@ export const PLANS: Record<PlanId, Plan> = {
     maxShops: 1,
     maxStaff: 3,
     maxTables: 10,
+    maxProducts: UNLIMITED,
+    maxOrdersPerMonth: UNLIMITED,
   },
   medium: {
     id: "medium",
@@ -29,16 +47,24 @@ export const PLANS: Record<PlanId, Plan> = {
     maxShops: 3,
     maxStaff: 15,
     maxTables: 50,
+    maxProducts: UNLIMITED,
+    maxOrdersPerMonth: UNLIMITED,
   },
 };
 
-export const PLAN_IDS = Object.keys(PLANS) as PlanId[];
+/** แพ็กที่ซื้อได้ (ไม่รวมแพ็กฟรี) */
+export const PLAN_IDS: PlanId[] = ["small", "medium"];
 
 /** ทดลองใช้ฟรีกี่วันหลังสมัคร */
 export const TRIAL_DAYS = 14;
 
 export function getPlan(planId: string | null | undefined): Plan {
   return PLANS[(planId as PlanId) ?? "small"] ?? PLANS.small;
+}
+
+/** แพ็กที่ใช้จริงตอนนี้: หมดทดลอง/เลยผ่อนผัน/ค้างจ่าย → แพ็กฟรี (ใช้ต่อได้แบบจำกัด ไม่ล็อกร้าน) */
+export function effectivePlan(org: SubOrg & { plan: string }): Plan {
+  return subscriptionState(org) === "free" ? PLANS.free : getPlan(org.plan);
 }
 
 export type BillingCycle = "monthly" | "yearly";
@@ -70,18 +96,20 @@ type SubOrg = { planStatus: string; trialEndsAt: Date | null; currentPeriodEnd: 
  *   trialing — ทดลองใช้ ยังไม่หมด
  *   active   — จ่ายแล้ว ยังไม่ถึง currentPeriodEnd (หรือไม่มีวันหมด = แอดมินเปิดให้แบบไม่กำหนดวัน)
  *   grace    — เลย currentPeriodEnd แล้ว แต่ยังอยู่ในช่วงผ่อนผัน GRACE_DAYS วัน
- *   expired  — trial หมด / เลยช่วงผ่อนผัน / past_due / canceled
+ *   free     — trial หมด / เลยช่วงผ่อนผัน / past_due / canceled → ใช้ต่อได้ด้วยลิมิตแพ็กฟรี (effectivePlan)
  */
-export function subscriptionState(org: SubOrg, now: Date = new Date()): "trialing" | "active" | "grace" | "expired" {
+export type SubState = "trialing" | "active" | "grace" | "free";
+
+export function subscriptionState(org: SubOrg, now: Date = new Date()): SubState {
   if (org.planStatus === "trialing") {
-    return !org.trialEndsAt || org.trialEndsAt > now ? "trialing" : "expired";
+    return !org.trialEndsAt || org.trialEndsAt > now ? "trialing" : "free";
   }
   if (org.planStatus === "active") {
     // planStatus ไม่ถูกเปลี่ยนเองตอนหมดอายุ (จ่ายทีละรอบ) → ต้องดูวันหมดเอง
     if (!org.currentPeriodEnd || org.currentPeriodEnd > now) return "active";
-    return org.currentPeriodEnd.getTime() + GRACE_DAYS * DAY_MS > now.getTime() ? "grace" : "expired";
+    return org.currentPeriodEnd.getTime() + GRACE_DAYS * DAY_MS > now.getTime() ? "grace" : "free";
   }
-  return "expired"; // past_due | canceled
+  return "free"; // past_due | canceled
 }
 
 /** วันที่เหลือก่อนใช้งานไม่ได้ (ปัดขึ้น) — trial: ถึง trialEndsAt · grace: ถึงสิ้นช่วงผ่อนผัน · active: ถึง currentPeriodEnd */
@@ -95,7 +123,7 @@ export function daysLeft(org: SubOrg, now: Date = new Date()): number | null {
   return Math.max(0, Math.ceil((end - now.getTime()) / DAY_MS));
 }
 
-/** true ถ้าเข้าถึงระบบได้ (trial ยังไม่หมด / จ่ายแล้วยังไม่หมดอายุ / อยู่ในช่วงผ่อนผัน) */
+/** true ถ้าใช้แพ็กที่จ่ายเงิน/ทดลองอยู่ (false = ตกเป็นแพ็กฟรี) — ไม่ใช้กันการเข้าระบบแล้ว แพ็กฟรีใช้ต่อได้ */
 export function isActiveSubscription(org: SubOrg): boolean {
-  return subscriptionState(org) !== "expired";
+  return subscriptionState(org) !== "free";
 }

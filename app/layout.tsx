@@ -11,7 +11,8 @@ import LanguageToggle from "./LanguageToggle";
 import { isAdmin } from "@/lib/auth";
 import { getContext } from "@/lib/context";
 import { prisma } from "@/lib/db";
-import { daysLeft, subscriptionState } from "@/lib/plans";
+import { daysLeft, effectivePlan, PLANS, subscriptionState } from "@/lib/plans";
+import { ordersThisMonth } from "@/lib/http";
 import { makeL } from "@/lib/i18n";
 import { getLang } from "@/lib/i18n-server";
 
@@ -28,7 +29,8 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   const L = makeL(lang);
 
   // หน้าลูกค้าสแกน QR / หน้าพิมพ์ใบเสร็จ → ไม่มีเมนู (แม้เปิดบนเครื่องที่ล็อกอินอยู่)
-  const bare = pathname.startsWith("/q/") || pathname.startsWith("/receipt/");
+  // จอเรียกคิว = เต็มจอสำหรับลูกค้าดู (ไม่มีเมนูร้าน) — หน้าเองยังต้องล็อกอิน
+  const bare = pathname.startsWith("/q/") || pathname.startsWith("/receipt/") || pathname === "/queue";
   const isAdminArea = pathname.startsWith("/admin");
   if (bare) {
     return (
@@ -41,7 +43,8 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   const ctx = isAdminArea ? null : await getContext();
   if (ctx && (!ctx.org.suspended || ctx.impersonatedBy)) {
     const [shops, staff] = await Promise.all([
-      ctx.staff ? Promise.resolve([]) : prisma.shop.findMany({ where: { orgId: ctx.org.id }, orderBy: { createdAt: "asc" }, select: { id: true, name: true } }),
+      // สลับสาขาได้เฉพาะสาขาที่แพ็กปัจจุบันใช้ได้ (แพ็กฟรี = สาขาแรกเท่านั้น)
+      ctx.staff ? Promise.resolve([]) : prisma.shop.findMany({ where: { orgId: ctx.org.id }, orderBy: { createdAt: "asc" }, take: effectivePlan(ctx.org).maxShops, select: { id: true, name: true } }),
       prisma.staff.findMany({ where: { shopId: ctx.shop.id, isActive: true }, orderBy: { name: "asc" }, select: { id: true, name: true, role: true } }),
     ]);
     const state = subscriptionState(ctx.org);
@@ -49,7 +52,11 @@ export default async function RootLayout({ children }: { children: React.ReactNo
     let banner: string | null = null;
     if (state === "trialing" && left !== null && left <= 5) banner = L(`ทดลองใช้เหลือ ${left} วัน`, `${left} trial days left`);
     if (state === "grace") banner = L(`แพ็กเกจหมดอายุแล้ว — ใช้ต่อได้อีก ${left} วัน`, `Plan expired — ${left} grace days left`);
-    if (state === "expired") banner = L("แพ็กเกจหมดอายุ — ต่ออายุเพื่อใช้งานต่อ", "Plan expired — renew to keep using EazyPOS");
+    if (state === "free") {
+      const used = await ordersThisMonth(ctx.shop.id);
+      const cap = PLANS.free.maxOrdersPerMonth;
+      banner = L(`ใช้แพ็กฟรีอยู่ — บิลเดือนนี้ ${used}/${cap}`, `On the Free plan — ${used}/${cap} bills this month`);
+    }
     return (
       <html lang={lang}>
         <body>
@@ -59,6 +66,9 @@ export default async function RootLayout({ children }: { children: React.ReactNo
             shopId={ctx.shop.id}
             shopName={ctx.shop.name}
             useKitchen={ctx.shop.useKitchen}
+            useQueue={ctx.shop.useQueue}
+            shopType={ctx.shop.shopType}
+            qrOrdering={ctx.shop.qrOrdering}
             shops={shops}
             staffList={staff}
             actorName={ctx.actorName}

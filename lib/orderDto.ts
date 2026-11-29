@@ -1,9 +1,11 @@
 // รูปแบบออเดอร์ที่ส่งให้หน้าจอ (ใช้ร่วมกันทั้ง server page และ API) — client-safe (type + ฟังก์ชันล้วน)
-export type OrderItemDTO = { id: string; name: string; nameEn: string; price: number; qty: number; note: string };
+export type OrderItemDTO = { id: string; name: string; nameEn: string; price: number; qty: number; note: string; options: string };
 
 export type OrderDTO = {
   id: string;
   number: number;
+  /** เลขคิวรายวัน (ร้านที่เปิดเลขคิว) */
+  queueNo: number | null;
   source: string;
   tableId: string | null;
   tableName: string;
@@ -36,6 +38,7 @@ export function toOrderDto(o: OrderRow): OrderDTO {
   return {
     id: o.id,
     number: o.number,
+    queueNo: o.queueNo,
     source: o.source,
     tableId: o.tableId,
     tableName: o.tableName,
@@ -52,7 +55,7 @@ export function toOrderDto(o: OrderRow): OrderDTO {
     voidReason: o.voidReason,
     createdAt: o.createdAt.toISOString(),
     paidAt: o.paidAt ? o.paidAt.toISOString() : null,
-    items: o.items.map((i) => ({ id: i.id, name: i.name, nameEn: i.nameEn, price: i.price, qty: i.qty, note: i.note })),
+    items: o.items.map((i) => ({ id: i.id, name: i.name, nameEn: i.nameEn, price: i.price, qty: i.qty, note: i.note, options: i.options })),
   };
 }
 

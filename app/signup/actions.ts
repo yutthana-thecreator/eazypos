@@ -6,6 +6,7 @@ import { hashPassword, createSession } from "@/lib/auth";
 import { rateLimited, recordRate, rateLimitMessage } from "@/lib/rateLimit";
 import { getLang } from "@/lib/i18n-server";
 import { TRIAL_DAYS } from "@/lib/plans";
+import { asShopType, shopDefaults } from "@/lib/shopTypes";
 
 // values = ค่าที่กรอกไว้ ส่งกลับไปใส่ฟอร์มใหม่ (React 19 ล้างฟอร์มหลัง action) · ไม่ส่งรหัสผ่านกลับ
 export type SignupState = { error?: string; values?: { shopName: string; shopType: string; fullName: string; email: string } };
@@ -13,7 +14,7 @@ export type SignupState = { error?: string; values?: { shopName: string; shopTyp
 export async function signupAction(_prev: SignupState, formData: FormData): Promise<SignupState> {
   const en = (await getLang()) === "en";
   const shopName = String(formData.get("shopName") ?? "").trim().slice(0, 80);
-  const shopType = formData.get("shopType") === "retail" ? "retail" : "restaurant";
+  const shopType = asShopType(formData.get("shopType"));
   const fullName = String(formData.get("fullName") ?? "").trim().slice(0, 80);
   const email = String(formData.get("email") ?? "").trim().toLowerCase().slice(0, 200);
   const password = String(formData.get("password") ?? "");
@@ -30,11 +31,10 @@ export async function signupAction(_prev: SignupState, formData: FormData): Prom
   if (existing) return fail(en ? "This email is already registered" : "อีเมลนี้ถูกใช้แล้ว");
 
   const trialEndsAt = new Date(Date.now() + TRIAL_DAYS * 24 * 3600 * 1000);
-  const restaurant = shopType === "restaurant";
   const user = await prisma.$transaction(async (tx) => {
     const org = await tx.organization.create({ data: { name: shopName, plan: "small", planStatus: "trialing", trialEndsAt } });
-    // ร้านค้าปลีก: ไม่ใช้จอครัว/QR สั่งเอง (เปิดเองได้ที่ตั้งค่าร้าน)
-    await tx.shop.create({ data: { orgId: org.id, name: shopName, shopType, useKitchen: restaurant, qrOrdering: restaurant } });
+    // ค่าเริ่มต้นตามประเภทร้าน (ครัว/QR/เลขคิว) — เปลี่ยนเองได้ที่ตั้งค่าร้าน
+    await tx.shop.create({ data: { orgId: org.id, name: shopName, shopType, ...shopDefaults(shopType) } });
     return tx.appUser.create({
       data: { orgId: org.id, name: fullName || null, email, passwordHash: hashPassword(password), role: "owner" },
     });

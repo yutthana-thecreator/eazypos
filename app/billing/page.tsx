@@ -3,6 +3,7 @@ import { requirePage } from "@/lib/context";
 import { bkkDate } from "@/lib/dates";
 import { getLang } from "@/lib/i18n-server";
 import { daysLeft, PLANS, PLAN_IDS, subscriptionState, YEARLY_MONTHS_CHARGED } from "@/lib/plans";
+import { ordersThisMonth } from "@/lib/http";
 import { platformPromptpayId, validPromptpayId } from "@/lib/promptpay";
 import BillingClient from "./BillingClient";
 
@@ -24,9 +25,11 @@ export default async function BillingPage() {
       state={subscriptionState(org)}
       daysLeft={daysLeft(org)}
       endDate={end ? bkkDate(end) : null}
-      currentPlan={org.plan}
+      currentPlan={subscriptionState(org) === "free" ? "free" : org.plan}
       currentCycle={org.billingCycle}
       plans={PLAN_IDS.map((id) => PLANS[id])}
+      freePlan={PLANS.free}
+      freeUsed={subscriptionState(org) === "free" ? await ordersThisMonth(ctx.shop.id) : 0}
       yearlyMonths={YEARLY_MONTHS_CHARGED}
       paymentReady={validPromptpayId(platformPromptpayId())}
       pending={pending ? { plan: pending.plan, cycle: pending.cycle, amount: pending.amount, date: bkkDate(pending.createdAt) } : null}

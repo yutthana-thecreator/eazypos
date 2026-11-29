@@ -2,6 +2,7 @@ import { prisma } from "@/lib/db";
 import { apiError, readJson, requireApi, str } from "@/lib/context";
 import { fail, ok } from "@/lib/http";
 import { validPromptpayId } from "@/lib/promptpay";
+import { asShopType } from "@/lib/shopTypes";
 
 export const runtime = "nodejs";
 
@@ -21,7 +22,7 @@ export async function PATCH(req: Request) {
       where: { id: g.ctx.shop.id },
       data: {
         name,
-        shopType: b.shopType === "retail" ? "retail" : "restaurant",
+        shopType: asShopType(b.shopType),
         address: str(b.address, 300),
         phone: str(b.phone, 30),
         taxId: str(b.taxId, 20),
@@ -31,6 +32,7 @@ export async function PATCH(req: Request) {
         vatRate,
         useKitchen: b.useKitchen === true,
         qrOrdering: b.qrOrdering === true,
+        useQueue: b.useQueue === true,
         ...(b.qrPayMode === "before" || b.qrPayMode === "later" ? { qrPayMode: b.qrPayMode } : {}),
       },
     });

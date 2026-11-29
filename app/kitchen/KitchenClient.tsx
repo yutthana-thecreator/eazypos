@@ -97,7 +97,7 @@ export default function KitchenClient({ lang, useKitchen }: { lang: Lang; useKit
             return (
               <div key={o.id} className={`ticket ${o.kitchenStatus}${late ? " late" : ""}`}>
                 <div className="ticket-head">
-                  <span className="no">{orderNo(o.number)}</span>
+                  <span className="no">{o.queueNo !== null ? <>{L("คิว", "Q")} {o.queueNo}</> : orderNo(o.number)}</span>
                   {o.tableName && <span className="tb">{o.tableName}</span>}
                   <span className="age">{mins} {L("นาที", "min")}</span>
                 </div>
@@ -108,7 +108,7 @@ export default function KitchenClient({ lang, useKitchen }: { lang: Lang; useKit
                 </div>
                 <ul>
                   {o.items.map((i) => (
-                    <li key={i.id}><b>{i.qty}×</b> {pickName(i, lang)}{i.note && <span className="note">※ {i.note}</span>}</li>
+                    <li key={i.id}><b>{i.qty}×</b> {pickName(i, lang)}{i.options && <span className="note opt">{i.options}</span>}{i.note && <span className="note">※ {i.note}</span>}</li>
                   ))}
                 </ul>
                 {o.note && <div className="order-note">※ {o.note}</div>}

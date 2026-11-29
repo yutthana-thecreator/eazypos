@@ -32,7 +32,35 @@ export const GUIDES: Guide[] = [
       ["\"จัดการหมวด\" เพิ่ม/แก้ชื่อ/เลื่อนลำดับหมวด — ลบหมวดแล้วสินค้าไม่หาย แค่กลายเป็น \"ไม่มีหมวด\"", "\"Categories\" to add, rename or reorder — deleting a category keeps its products"],
       ["แก้ไขกดไอคอนดินสอ · ลบกดไอคอนถังขยะ (บิลเก่าไม่กระทบ)", "Pencil icon to edit · bin icon to delete (old bills are not affected)"],
     ],
-    tips: [["ติ๊ก \"นับสต็อกสินค้านี้\" ถ้าต้องการให้ขาย 1 ชิ้น ตัดสต็อก 1 ชิ้น", "Tick \"Track stock\" to deduct 1 from stock for every 1 sold"]],
+    tips: [
+      ["ติ๊ก \"นับสต็อกสินค้านี้\" ถ้าต้องการให้ขาย 1 ชิ้น ตัดสต็อก 1 ชิ้น", "Tick \"Track stock\" to deduct 1 from stock for every 1 sold"],
+      ["มีสินค้าเยอะ: กด \"นำเข้าจาก Excel\" เลือกไฟล์ .xlsx หรือ .csv (กด \"ไฟล์ตัวอย่าง\" ดูหัวตาราง) — สินค้าที่บาร์โค้ด/ชื่อตรงกับของเดิมจะอัปเดตราคา ใส่สต็อกได้ในไฟล์เดียวกัน", "Lots of products? Press \"Import from Excel\" and choose a .xlsx or .csv file (see \"Template\") — rows matching an existing barcode/name update it, and you can set stock in the same file"],
+    ],
+  },
+  {
+    id: "options",
+    title: ["ตัวเลือกเสริมของเมนู (ความหวาน ขนาด ท็อปปิ้ง)", "Menu options (sweetness, size, toppings)"],
+    cap: "manage",
+    shop: "restaurant",
+    steps: [
+      ["\"สินค้า/เมนู\" → \"ตัวเลือกเสริม\" → กดกลุ่มสำเร็จรูป (ความหวาน / ขนาด / ท็อปปิ้ง) หรือ \"กลุ่มเอง\"", "\"Products\" → \"Options\" → pick a ready-made group (Sweetness / Size / Toppings) or \"Custom group\""],
+      ["ใส่ชื่อตัวเลือกและ \"+บาท\" (เว้นว่าง = ไม่คิดเพิ่ม) · ติ๊ก \"ต้องเลือก\" หรือ \"เลือกได้หลายอย่าง\" ตามต้องการ แล้วกด \"บันทึก\"", "Enter choices and an extra price (blank = free) · tick \"Required\" or \"Allow several\" as needed, then \"Save\""],
+      ["แก้เมนูที่ต้องการ (ไอคอนดินสอ) ติ๊กกลุ่มตัวเลือกที่ใช้กับเมนูนั้น แล้วกด \"บันทึก\"", "Edit an item (pencil icon), tick the option groups it uses, then \"Save\""],
+      ["ตอนขาย แตะเมนูแล้วจะมีหน้าต่างให้เลือก ราคาบวกให้อัตโนมัติ — ลูกค้าที่สแกน QR ก็เลือกได้เหมือนกัน", "When selling, tapping the item opens the choices and the price adds up automatically — QR customers choose the same way"],
+    ],
+    tips: [["ตัวเลือกที่เลือกจะขึ้นบนจอครัว ใบครัว และใบเสร็จ", "The chosen options show on the kitchen screen, kitchen slip and receipt"]],
+  },
+  {
+    id: "queue",
+    title: ["เลขคิวและจอเรียกคิว (คาเฟ่)", "Queue numbers and the queue screen (cafés)"],
+    cap: "kitchen",
+    shop: "restaurant",
+    steps: [
+      ["เปิดที่ \"ตั้งค่าร้าน\" → \"ใช้เลขคิว\" (ร้านประเภทคาเฟ่เปิดให้แล้ว) — เลขคิวเริ่มที่ 1 ใหม่ทุกวัน", "Turn on in \"Settings\" → \"Use queue numbers\" (on by default for cafés) — numbers restart at 1 every day"],
+      ["รับเงินแล้วระบบแสดงเลขคิว พิมพ์บนใบเสร็จและใบครัว ให้ลูกค้าถือไว้", "After payment the queue number is shown and printed on the receipt and kitchen slip"],
+      ["เปิด \"จอเรียกคิว\" บนจอหรือแท็บเล็ตที่ลูกค้ามองเห็น (เครื่องที่ล็อกอินร้านไว้) กด \"เปิดเสียงเรียกคิว\"", "Open \"Queue screen\" on a display customers can see (a signed-in device) and press \"Turn on chime\""],
+      ["บาร์กด \"ทำเสร็จ\" ที่จอบาร์ → เลขคิวย้ายไปช่อง \"พร้อมรับ\" พร้อมเสียง · ลูกค้ารับแล้วกด \"เสิร์ฟแล้ว\" เลขจะหายไป", "The bar presses \"Ready\" → the number moves to \"Ready to collect\" with a chime · press \"Served\" once collected"],
+    ],
   },
   {
     id: "sell",
@@ -196,13 +224,16 @@ export const GUIDES: Guide[] = [
       ["กด \"แสดง QR ชำระเงิน\" สแกนจ่ายด้วยแอปธนาคาร", "Press \"Show payment QR\" and pay with your banking app"],
       ["กด \"โอนแล้ว แจ้งผู้ดูแลระบบ\" ทีมงานตรวจยอดแล้วยืนยัน วันหมดอายุจะต่อให้อัตโนมัติ", "Press \"I've paid\" — we check and confirm, and your expiry date is extended"],
     ],
-    tips: [["ต่ออายุก่อนหมดได้ วันที่เหลือไม่หาย (ต่อจากวันหมดเดิม)", "Renew early without losing days — it extends from your current expiry"]],
+    tips: [
+      ["ต่ออายุก่อนหมดได้ วันที่เหลือไม่หาย (ต่อจากวันหมดเดิม)", "Renew early without losing days — it extends from your current expiry"],
+      ["ไม่ได้ต่ออายุ = ใช้ต่อได้ด้วยแพ็กฟรี (จำกัดจำนวนร้าน พนักงาน โต๊ะ สินค้า และบิลต่อเดือน — ดูตัวเลขที่หน้า \"แพ็กเกจ\") ข้อมูลไม่หาย", "If you don't renew you keep selling on the Free plan (limits on shops, staff, tables, products and bills per month — see \"Plan\"); no data is lost"],
+    ],
   },
 ];
 
 export const FAQ: Faq[] = [
-  { q: ["ทดลองใช้ฟรีกี่วัน ต้องใส่บัตรไหม", "How long is the free trial? Do I need a card?"], a: ["ทดลองใช้ฟรี 14 วัน ใช้ได้ทุกฟีเจอร์ ไม่ต้องใส่บัตร หมดทดลองแล้วต่ออายุที่เมนู \"แพ็กเกจ\"", "14 days, every feature, no card. Afterwards renew under \"Plan\""] },
-  { q: ["แพ็กหมดอายุแล้วข้อมูลหายไหม", "Will I lose my data if my plan expires?"], a: ["ไม่หาย ข้อมูลยังอยู่ครบ แต่จะใช้งานหน้าอื่นไม่ได้จนกว่าจะต่ออายุ (แพ็กที่จ่ายแล้วมีช่วงผ่อนผัน 3 วัน) และลิงก์ QR ลูกค้าจะใช้ไม่ได้ชั่วคราว", "No. Your data is kept, but the app is locked until you renew (paid plans get 3 grace days) and customer QR links pause"] },
+  { q: ["ทดลองใช้ฟรีกี่วัน ต้องใส่บัตรไหม", "How long is the free trial? Do I need a card?"], a: ["ทดลองใช้ฟรี 14 วัน ใช้ได้ทุกฟีเจอร์ ไม่ต้องใส่บัตร หมดทดลองแล้วใช้ต่อได้ด้วยแพ็กฟรี (มีลิมิต) หรือสมัครแพ็กรายเดือนที่เมนู \"แพ็กเกจ\"", "14 days, every feature, no card. Afterwards you continue on the limited Free plan, or subscribe under \"Plan\""] },
+  { q: ["แพ็กหมดอายุแล้วข้อมูลหายไหม", "Will I lose my data if my plan expires?"], a: ["ไม่หาย ข้อมูลยังอยู่ครบ และยังขายได้ด้วยแพ็กฟรี (แพ็กที่จ่ายแล้วมีช่วงผ่อนผัน 3 วันก่อน) · ส่วนที่เกินลิมิต เช่น สาขาที่ 2 หรือพนักงานคนที่ 2 จะใช้ไม่ได้ชั่วคราว จนกว่าจะต่ออายุ", "No. Your data is kept and you can keep selling on the Free plan (paid plans get 3 grace days first) · anything over the limits, such as a second branch or second staff member, pauses until you renew"] },
   { q: ["ลืมรหัสผ่านทำอย่างไร", "I forgot my password"], a: ["หน้าเข้าสู่ระบบกด \"ลืมรหัสผ่าน?\" ใส่อีเมล ระบบส่งลิงก์ตั้งรหัสใหม่ (ใช้ได้ 60 นาที) ถ้าไม่เห็นให้ดูในโฟลเดอร์สแปม", "On the sign-in page tap \"Forgot password?\" — we email a reset link valid for 60 minutes. Check spam if you don't see it"] },
   { q: ["ใช้หลายเครื่องพร้อมกันได้ไหม", "Can I use several devices at once?"], a: ["ได้ ล็อกอินบัญชีเดียวกันได้หลายเครื่อง ข้อมูลอัปเดตถึงกันภายในไม่กี่วินาที กดรับเงินบิลเดียวกันพร้อมกันระบบจะรับครั้งเดียว", "Yes. Sign in on each device; updates appear within seconds and the same bill can only be paid once"] },
   { q: ["ใช้กับมือถือ แท็บเล็ต หรือคอมพิวเตอร์อะไรได้บ้าง", "Which devices work?"], a: ["ใช้ผ่านเว็บเบราว์เซอร์ (Chrome, Safari, Edge) บนมือถือ แท็บเล็ต หรือคอมพิวเตอร์ ไม่ต้องติดตั้งแอป ต้องต่ออินเทอร์เน็ต", "Any modern browser (Chrome, Safari, Edge) on phone, tablet or computer. No install needed; internet required"] },
@@ -215,7 +246,7 @@ export const FAQ: Faq[] = [
   { q: ["พนักงานลืม PIN หรือใส่ผิดจนล็อก", "Staff forgot their PIN or got locked out"], a: ["ใส่ PIN ผิด 5 ครั้งจะล็อก 15 นาที เจ้าของตั้ง PIN ใหม่ได้ที่ \"พนักงาน\" → แก้ไข", "5 wrong PINs lock that person for 15 minutes. The owner can set a new PIN under \"Staff\" → edit"] },
   { q: ["ดูว่าใครขายบิลไหนได้อย่างไร", "How do I see who made each sale?"], a: ["ทุกบิลบันทึกชื่อคนเปิดบิล ดูได้ที่หน้า \"บิล\" ใบเสร็จ \"รายงาน\" (ตารางแยกตามพนักงาน) และไฟล์ CSV", "Every bill stores who opened it — see Bills, receipts, Reports (by staff) and the CSV"] },
   { q: ["สต็อกติดลบได้อย่างไร", "Why is my stock negative?"], a: ["ระบบไม่บล็อกการขายเมื่อของในระบบหมด เพื่อไม่ให้ขายสะดุด ให้กด \"รับเข้า\" หรือ \"นับใหม่\" ที่หน้าสต็อกเพื่อปรับยอดให้ตรง", "Sales aren't blocked when stock runs out. Use \"Receive\" or \"Recount\" on the Stock page to fix it"], cap: "manage" },
-  { q: ["ลูกค้าสแกน QR แล้วขึ้น \"ลิงก์นี้ใช้ไม่ได้แล้ว\"", "Customer sees \"This link no longer works\""], a: ["เกิดจาก โต๊ะถูกปิด, ร้านปิดการสั่งผ่าน QR, ป้ายถูกออก QR ใหม่ไปแล้ว หรือแพ็กเกจหมดอายุ — ตรวจที่ \"โต๊ะ & QR\" และ \"ตั้งค่าร้าน\"", "The table is closed, QR ordering is off, the label was replaced by a new QR, or the plan expired — check Tables & QR and Settings"] },
+  { q: ["ลูกค้าสแกน QR แล้วขึ้น \"ลิงก์นี้ใช้ไม่ได้แล้ว\"", "Customer sees \"This link no longer works\""], a: ["เกิดจาก โต๊ะถูกปิด, ร้านปิดการสั่งผ่าน QR, ป้ายถูกออก QR ใหม่ไปแล้ว หรือร้านใช้แพ็กฟรีแล้วโต๊ะนี้เกินลิมิต — ตรวจที่ \"โต๊ะ & QR\" และ \"ตั้งค่าร้าน\"", "The table is closed, QR ordering is off, the label was replaced by a new QR, or the shop is on the Free plan and this table is over the limit — check Tables & QR and Settings"] },
   { q: ["ข้อมูลร้านปลอดภัยไหม ร้านอื่นเห็นข้อมูลเราไหม", "Is my data safe? Can other shops see it?"], a: ["ข้อมูลแต่ละร้านแยกกันเด็ดขาด ร้านอื่นเห็นหรือแก้ไม่ได้ เชื่อมต่อแบบเข้ารหัส (HTTPS) และรหัสผ่านถูกเข้ารหัสก่อนเก็บ", "Each shop's data is fully separated; others can't see or change it. Connections use HTTPS and passwords are stored hashed"] },
   { q: ["ยกเลิกการใช้งานอย่างไร", "How do I cancel?"], a: ["ไม่มีสัญญาผูกมัด ไม่ต่ออายุก็หยุดใช้ได้เลย ต้องการลบข้อมูลร้านถาวร ติดต่อทีมงานผ่านหน้านี้", "No contract — just don't renew. To permanently delete your data, contact us from this page"] },
 ];

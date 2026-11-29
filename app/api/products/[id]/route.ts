@@ -2,6 +2,7 @@ import { prisma } from "@/lib/db";
 import { apiError, readJson, requireApi, str } from "@/lib/context";
 import { fail, ok } from "@/lib/http";
 import { parseMoney } from "@/lib/money";
+import { setProductGroups } from "@/lib/options";
 
 export const runtime = "nodejs";
 
@@ -58,6 +59,7 @@ export async function PATCH(req: Request, { params }: P) {
         const s = await tx.stockItem.create({ data: { shopId: shop.id, name: data.name ?? product.name } });
         await tx.productStock.create({ data: { productId: id, stockItemId: s.id, qtyPerSale: 1 } });
       }
+      await setProductGroups(tx, shop.id, id, b.optionGroupIds);
     });
     return ok();
   } catch (e) {

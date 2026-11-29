@@ -1,6 +1,6 @@
 import { prisma } from "@/lib/db";
 import { apiError, readJson, requireApi, str } from "@/lib/context";
-import { fail, ok } from "@/lib/http";
+import { fail, ok, orderQuota } from "@/lib/http";
 import { createOrder, parseLines, payOrders, PAYMENT_METHODS, type PaymentMethod } from "@/lib/orders";
 
 export const runtime = "nodejs";
@@ -13,6 +13,8 @@ export async function POST(req: Request) {
   if (g.error) return g.error;
   const { shop, actorName } = g.ctx;
   try {
+    const quota = await orderQuota(g.ctx.org, shop.id);
+    if (quota) return apiError(quota, 409, "plan_limit");
     const b = await readJson(req);
     const lines = parseLines(b.lines, true);
 
@@ -41,7 +43,7 @@ export async function POST(req: Request) {
         note: str(b.note, 200),
         staffName: actorName,
       });
-      if (!pay || !method) return { orderId: order.id, number: order.number, total: order.total, change: null as number | null, paid: false };
+      if (!pay || !method) return { orderId: order.id, number: order.number, queueNo: order.queueNo, total: order.total, change: null as number | null, paid: false };
       const paid = await payOrders(tx, {
         shopId: shop.id,
         orderIds: [order.id],
@@ -50,7 +52,7 @@ export async function POST(req: Request) {
         cashReceived: pay.cashReceived === undefined || pay.cashReceived === null || pay.cashReceived === "" ? null : Number(pay.cashReceived),
         staffName: actorName,
       });
-      return { orderId: order.id, number: order.number, total: paid.total, change: paid.change, paid: true };
+      return { orderId: order.id, number: order.number, queueNo: order.queueNo, total: paid.total, change: paid.change, paid: true };
     });
     return ok(result);
   } catch (e) {

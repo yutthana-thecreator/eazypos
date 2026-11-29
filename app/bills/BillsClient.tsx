@@ -109,7 +109,7 @@ export default function BillsClient(p: Props) {
     <ul className="bill-items">
       {o.items.map((i) => (
         <li key={i.id}>
-          <span>{i.qty} × {pickName(i, p.lang)}{i.note && <span className="note"> ※ {i.note}</span>}</span>
+          <span>{i.qty} × {pickName(i, p.lang)}{i.options && <span className="item-opts"> ({i.options})</span>}{i.note && <span className="note"> ※ {i.note}</span>}</span>
           <span className="num">{fmtBaht(i.price * i.qty)}</span>
         </li>
       ))}
@@ -157,6 +157,7 @@ export default function BillsClient(p: Props) {
                       <div key={o.id} className={`bill${pending ? " pending" : ""}`}>
                         <div className="bill-head">
                           <span className="no">{orderNo(o.number)}</span>
+                          {o.queueNo !== null && <span className="queue-badge">{L("คิว", "Q")} {o.queueNo}</span>}
                           {o.tableName && <span className="badge brand">{o.tableName}</span>}
                           {o.source === "qr" && <span className="badge warn">QR</span>}
                           <span className="muted small" style={{ marginLeft: "auto" }}>{hhmm(o.createdAt)}</span>

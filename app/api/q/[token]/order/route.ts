@@ -1,6 +1,6 @@
 import { prisma } from "@/lib/db";
 import { apiError, readJson, str } from "@/lib/context";
-import { fail, ok } from "@/lib/http";
+import { fail, ok, orderQuota } from "@/lib/http";
 import { createOrder, parseLines, PAY_INTENTS, type PayIntent } from "@/lib/orders";
 import { validPromptpayId } from "@/lib/promptpay";
 import { MAX_PENDING_PER_TABLE, tableByToken } from "@/lib/qr";
@@ -20,6 +20,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ token: 
     const waiting = await prisma.order.count({ where: { tableId: table.id, status: "open", kitchenStatus: "pending" } });
     if (waiting >= MAX_PENDING_PER_TABLE) return apiError("มีออเดอร์ของโต๊ะนี้รอพนักงานรับอยู่ กรุณารอสักครู่", 429);
 
+    if (await orderQuota(table.shop.organization, table.shop.id)) return apiError("ร้านรับออเดอร์ผ่าน QR ไม่ได้ชั่วคราว กรุณาสั่งกับพนักงาน", 409);
     const b = await readJson(req);
     const lines = parseLines(b.lines, false);
     // ร้านตั้ง "จ่ายก่อนส่งครัว" → ลูกค้าต้องเลือกวิธีจ่าย (PromptPay ได้เฉพาะร้านที่ตั้งเลขไว้)

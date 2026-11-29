@@ -9,24 +9,32 @@ import { api } from "@/lib/client";
 import { makeL, pickName, type Lang } from "@/lib/i18n";
 import { fmtBaht, round2 } from "@/lib/money";
 import { orderNo } from "@/lib/orderDto";
+import OptionPicker from "../components/OptionPicker";
+import type { OptChoice, OptGroup } from "@/lib/optionTypes";
 
-type Product = { id: string; name: string; nameEn: string; price: number; categoryId: string | null; barcode: string | null; soldOut: boolean; img: string | null };
-type Line = { key: string; productId?: string; name: string; nameEn: string; price: number; qty: number; note: string };
-type Done = { orderId: string; number: number; total: number; change: number | null; paid: boolean };
+type Product = { id: string; name: string; nameEn: string; price: number; categoryId: string | null; barcode: string | null; soldOut: boolean; img: string | null; groupIds: string[] };
+type Line = { key: string; productId?: string; name: string; nameEn: string; price: number; qty: number; note: string; optionIds: string[]; options: string };
+type Done = { orderId: string; number: number; queueNo: number | null; total: number; change: number | null; paid: boolean };
 
 type Props = {
   lang: Lang;
-  shop: { shopType: string; useKitchen: boolean; hasPromptpay: boolean };
+  shop: { shopType: string; useKitchen: boolean; useQueue: boolean; hasPromptpay: boolean };
+  optionGroups: OptGroup[];
   categories: { id: string; name: string; nameEn: string }[];
   products: Product[];
   tables: { id: string; name: string }[];
   canManage: boolean;
 };
 
-export default function PosClient({ lang, shop, categories, products: initial, tables, canManage }: Props) {
+export default function PosClient({ lang, shop, optionGroups, categories, products: initial, tables, canManage }: Props) {
   const L = makeL(lang);
   const router = useRouter();
   const retail = shop.shopType === "retail";
+  // คาเฟ่ที่ไม่มีโต๊ะ = จ่ายก่อนเสมอ (ไม่ต้องมีปุ่มเปิดบิลจ่ายทีหลัง)
+  const payLater = !retail && !(shop.shopType === "cafe" && tables.length === 0);
+  const groupById = useMemo(() => new Map(optionGroups.map((g) => [g.id, g])), [optionGroups]);
+  const groupsOf = (p: Product) => p.groupIds.map((id) => groupById.get(id)).filter((g): g is OptGroup => !!g && g.options.length > 0);
+  const [picking, setPicking] = useState<Product | null>(null);
   const [products, setProducts] = useState(initial);
   const [cat, setCat] = useState<string>("all");
   const [q, setQ] = useState("");
@@ -64,13 +72,15 @@ export default function PosClient({ lang, shop, categories, products: initial, t
   }, [products, cat, q]);
   const hasUncategorized = products.some((p) => p.categoryId === null) && categories.length > 0;
 
-  function add(p: Product) {
+  function add(p: Product, choice?: OptChoice, n = 1) {
     setErr("");
+    const optionIds = choice ? [...choice.optionIds].sort() : [];
+    const sig = optionIds.join(",");
     setCart((prev) => {
-      // รายการเดิมที่ยังไม่มีหมายเหตุ → เพิ่มจำนวน · มีหมายเหตุแล้วขึ้นบรรทัดใหม่
-      const i = prev.findIndex((l) => l.productId === p.id && !l.note);
-      if (i >= 0) return prev.map((l, j) => (j === i ? { ...l, qty: Math.min(999, l.qty + 1) } : l));
-      return [...prev, { key: `${p.id}-${Date.now()}`, productId: p.id, name: p.name, nameEn: p.nameEn, price: p.price, qty: 1, note: "" }];
+      // รายการเดิม (ตัวเลือกเดียวกัน ยังไม่มีหมายเหตุ) → เพิ่มจำนวน · ต่างกันขึ้นบรรทัดใหม่
+      const i = prev.findIndex((l) => l.productId === p.id && !l.note && l.optionIds.join(",") === sig);
+      if (i >= 0) return prev.map((l, j) => (j === i ? { ...l, qty: Math.min(999, l.qty + n) } : l));
+      return [...prev, { key: `${p.id}-${Date.now()}`, productId: p.id, name: p.name, nameEn: p.nameEn, price: round2(p.price + (choice?.extra ?? 0)), qty: n, note: "", optionIds, options: choice?.text ?? "" }];
     });
   }
 
@@ -83,6 +93,7 @@ export default function PosClient({ lang, shop, categories, products: initial, t
   function tap(p: Product) {
     if (soldOutMode) return void toggleSoldOut(p);
     if (p.soldOut) return;
+    if (groupsOf(p).length > 0) return setPicking(p);
     add(p);
   }
 
@@ -93,7 +104,8 @@ export default function PosClient({ lang, shop, categories, products: initial, t
     if (!code) return;
     const hit = products.find((p) => p.barcode === code) ?? (shown.length === 1 ? shown[0] : undefined);
     if (hit && !hit.soldOut) {
-      add(hit);
+      if (groupsOf(hit).length > 0) setPicking(hit);
+      else add(hit);
       setQ("");
     } else if (!hit) {
       setErr(L(`ไม่พบสินค้า "${code}"`, `No product matches "${code}"`));
@@ -119,7 +131,7 @@ export default function PosClient({ lang, shop, categories, products: initial, t
   }
 
   const payload = () => ({
-    lines: cart.map((l) => (l.productId ? { productId: l.productId, qty: l.qty, note: l.note } : { name: l.name, price: l.price, qty: l.qty, note: l.note })),
+    lines: cart.map((l) => (l.productId ? { productId: l.productId, qty: l.qty, note: l.note, optionIds: l.optionIds } : { name: l.name, price: l.price, qty: l.qty, note: l.note })),
     tableId: tableId || undefined,
     note,
   });
@@ -130,7 +142,7 @@ export default function PosClient({ lang, shop, categories, products: initial, t
     setBusy(false);
     if (!r.ok || !r.orderId) return r.message ?? "error";
     setPaying(false);
-    setDone({ orderId: r.orderId, number: r.number ?? 0, total: r.total ?? total, change: r.change ?? null, paid: !!r.paid });
+    setDone({ orderId: r.orderId, number: r.number ?? 0, queueNo: r.queueNo ?? null, total: r.total ?? total, change: r.change ?? null, paid: !!r.paid });
     reset();
     router.refresh();
     return null;
@@ -183,6 +195,7 @@ export default function PosClient({ lang, shop, categories, products: initial, t
                   {!!qtyOf.get(p.id) && <span className="qty-pill">{qtyOf.get(p.id)}</span>}
                   {p.img && <img src={p.img} alt="" className="item-img" loading="lazy" draggable={false} />}
                   <span className="nm">{pickName(p, lang)}</span>
+                  {p.groupIds.length > 0 && <span className="opt-mark">{L("มีตัวเลือก", "Options")}</span>}
                   <span className="row between">
                     <span className="pr num">{fmtBaht(p.price)}</span>
                     {p.soldOut && <span className="tag">{L("หมด", "Sold out")}</span>}
@@ -213,6 +226,7 @@ export default function PosClient({ lang, shop, categories, products: initial, t
               <div className="cart-line" key={l.key}>
                 <div>
                   <div className="nm">{pickName(l, lang)}</div>
+                  {l.options && <div className="item-opts">{l.options}</div>}
                   <div className="muted small num">{fmtBaht(l.price)} × {l.qty} = <b>{fmtBaht(l.price * l.qty)}</b></div>
                   <button className="link-btn" onClick={() => editNote(l.key)}>{l.note ? L("แก้หมายเหตุ", "Edit note") : L("+ หมายเหตุ", "+ Note")}</button>
                 </div>
@@ -243,7 +257,7 @@ export default function PosClient({ lang, shop, categories, products: initial, t
             </div>
             {err && <div className="alert error">{err}</div>}
             <div className="row" style={{ flexWrap: "nowrap" }}>
-              {!retail && (
+              {payLater && (
                 <button className="btn ghost lg grow" disabled={cart.length === 0 || busy} onClick={openBill}>
                   {shop.useKitchen ? L("ส่งครัว จ่ายทีหลัง", "Send, pay later") : L("เปิดบิล จ่ายทีหลัง", "Open bill")}
                 </button>
@@ -265,12 +279,23 @@ export default function PosClient({ lang, shop, categories, products: initial, t
         <PayModal lang={lang} title={L("รับเงิน", "Take payment")} subtotal={total} hasPromptpay={shop.hasPromptpay} onConfirm={submit} onClose={() => setPaying(false)} />
       )}
 
+      {picking && (
+        <OptionPicker
+          lang={lang}
+          title={pickName(picking, lang)}
+          basePrice={picking.price}
+          groups={groupsOf(picking)}
+          onClose={() => setPicking(null)}
+          onAdd={(c, n) => { add(picking, c, n); setPicking(null); if (retail) searchRef.current?.focus(); }}
+        />
+      )}
+
       {custom && (
         <CustomItem
           lang={lang}
           onClose={() => setCustom(false)}
           onAdd={(name, price) => {
-            setCart((prev) => [...prev, { key: `c-${Date.now()}`, name, nameEn: "", price, qty: 1, note: "" }]);
+            setCart((prev) => [...prev, { key: `c-${Date.now()}`, name, nameEn: "", price, qty: 1, note: "", optionIds: [], options: "" }]);
             setCustom(false);
           }}
         />
@@ -280,6 +305,7 @@ export default function PosClient({ lang, shop, categories, products: initial, t
         <div className="modal-back">
           <div className="modal center">
             <h2>{done.paid ? L("รับเงินแล้ว", "Payment taken") : L("เปิดบิลแล้ว", "Bill opened")} {orderNo(done.number)}</h2>
+            {done.queueNo !== null && <div className="stack" style={{ gap: 0, alignItems: "center" }}><span className="muted small">{L("เลขคิว", "Queue no.")}</span><span className="queue-big num">{done.queueNo}</span></div>}
             <div className="pay-total">
               <div className="amt num">{fmtBaht(done.total)}</div>
               {done.change !== null && done.change > 0 && <div className="change-box"><span>{L("เงินทอน", "Change")}</span><span className="num">{fmtBaht(done.change)}</span></div>}

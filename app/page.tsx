@@ -43,6 +43,7 @@ export default async function HomePage() {
           </div>
         ))}
       </section>
+      <p className="center muted" style={{ margin: "0 16px 12px" }}>{L("หมดช่วงทดลองแล้วยังใช้ต่อได้ฟรีแบบจำกัด — สมัครรายเดือนเมื่อร้านโตขึ้น", "After the trial you can keep using it free with limits — subscribe when you grow")}</p>
       <section className="plans">
         {PLAN_IDS.map((id) => {
           const p = PLANS[id];

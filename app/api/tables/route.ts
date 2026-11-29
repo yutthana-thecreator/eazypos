@@ -1,8 +1,7 @@
 import { randomBytes } from "crypto";
 import { prisma } from "@/lib/db";
 import { apiError, readJson, requireApi, str } from "@/lib/context";
-import { fail, ok } from "@/lib/http";
-import { getPlan } from "@/lib/plans";
+import { fail, ok, tableLimit } from "@/lib/http";
 
 export const runtime = "nodejs";
 
@@ -17,11 +16,8 @@ export async function POST(req: Request) {
     const b = await readJson(req);
     const names = (Array.isArray(b.names) ? b.names : [b.name]).map((n) => str(n, 30)).filter(Boolean).slice(0, 100);
     if (names.length === 0) return apiError("กรอกชื่อโต๊ะ");
-    const plan = getPlan(org.plan);
-    const have = await prisma.diningTable.count({ where: { shopId: shop.id } });
-    if (have + names.length > plan.maxTables) {
-      return apiError(`แพ็ก${plan.name.th}สร้างโต๊ะ/จุดสั่งได้ ${plan.maxTables} จุดต่อร้าน (มีแล้ว ${have}) — อัปเกรดแพ็กเพื่อเพิ่ม`, 409, "plan_limit");
-    }
+    const limit = await tableLimit(org, shop.id, names.length);
+    if (limit) return apiError(limit, 409, "plan_limit");
     const last = await prisma.diningTable.aggregate({ where: { shopId: shop.id }, _max: { sortOrder: true } });
     const base = last._max.sortOrder ?? 0;
     await prisma.diningTable.createMany({

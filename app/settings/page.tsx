@@ -1,7 +1,7 @@
 import { prisma } from "@/lib/db";
 import { requirePage } from "@/lib/context";
 import { getLang } from "@/lib/i18n-server";
-import { getPlan } from "@/lib/plans";
+import { effectivePlan } from "@/lib/plans";
 import SettingsClient from "./SettingsClient";
 
 export const dynamic = "force-dynamic";
@@ -15,10 +15,10 @@ export default async function SettingsPage() {
       lang={await getLang()}
       shop={{
         id: shop.id, name: shop.name, shopType: shop.shopType, address: shop.address, phone: shop.phone, taxId: shop.taxId, promptpayId: shop.promptpayId,
-        receiptFooter: shop.receiptFooter, paperWidth: shop.paperWidth, vatRate: shop.vatRate, useKitchen: shop.useKitchen, qrOrdering: shop.qrOrdering, qrPayMode: shop.qrPayMode,
+        receiptFooter: shop.receiptFooter, paperWidth: shop.paperWidth, vatRate: shop.vatRate, useKitchen: shop.useKitchen, qrOrdering: shop.qrOrdering, qrPayMode: shop.qrPayMode, useQueue: shop.useQueue,
       }}
       shops={shops}
-      maxShops={getPlan(ctx.org.plan).maxShops}
+      maxShops={effectivePlan(ctx.org).maxShops}
     />
   );
 }

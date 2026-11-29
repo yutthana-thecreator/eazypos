@@ -22,7 +22,8 @@ export default function SignupForm({ lang, trialDays }: { lang: Lang; trialDays:
           <div>
             <label htmlFor="shopType">{L("ประเภทร้าน", "Shop type")}</label>
             <select id="shopType" name="shopType" defaultValue={state?.values?.shopType ?? "restaurant"}>
-              <option value="restaurant">{L("ร้านอาหาร / คาเฟ่ / เครื่องดื่ม", "Restaurant / café / drinks")}</option>
+              <option value="restaurant">{L("ร้านอาหาร", "Restaurant")}</option>
+              <option value="cafe">{L("คาเฟ่ / ร้านเครื่องดื่ม", "Café / drinks")}</option>
               <option value="retail">{L("ร้านค้าปลีก", "Retail shop")}</option>
             </select>
           </div>

@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import {
-  ShoppingCart, Receipt, ChefHat, Package, Boxes, Wallet, ChartColumn, QrCode, Users, Settings, CreditCard, LogOut, Menu, Lock, LockOpen, X, LifeBuoy,
+  ShoppingCart, Receipt, ChefHat, Package, Boxes, Wallet, ChartColumn, QrCode, Users, Settings, CreditCard, LogOut, Menu, Lock, LockOpen, X, LifeBuoy, MonitorPlay
 } from "lucide-react";
 import LanguageToggle from "./LanguageToggle";
 import PinPad from "./PinPad";
@@ -20,6 +20,9 @@ type Props = {
   shopId: string;
   shopName: string;
   useKitchen: boolean;
+  useQueue: boolean;
+  shopType: string;
+  qrOrdering: boolean;
   shops: { id: string; name: string }[];
   staffList: StaffLite[];
   actorName: string;
@@ -77,10 +80,11 @@ export default function AppShell(p: Props) {
   const items: { href: string; label: string; icon: React.ReactNode; cap: Capability; dot?: number; hide?: boolean }[] = [
     { href: "/pos", label: L("ขาย", "Sell"), icon: <ShoppingCart size={19} />, cap: "sell" },
     { href: "/bills", label: L("บิล", "Bills"), icon: <Receipt size={19} />, cap: "sell", dot: p.useKitchen ? 0 : pending },
-    { href: "/kitchen", label: L("ครัว", "Kitchen"), icon: <ChefHat size={19} />, cap: "kitchen", dot: pending, hide: !p.useKitchen },
+    { href: "/kitchen", label: p.shopType === "cafe" ? L("จอบาร์", "Bar") : L("ครัว", "Kitchen"), icon: <ChefHat size={19} />, cap: "kitchen", dot: pending, hide: !p.useKitchen },
+    { href: "/queue", label: L("จอเรียกคิว", "Queue screen"), icon: <MonitorPlay size={19} />, cap: "kitchen", hide: !p.useQueue || !p.useKitchen },
     { href: "/products", label: L("สินค้า/เมนู", "Products"), icon: <Package size={19} />, cap: "manage" },
     { href: "/stock", label: L("สต็อก", "Stock"), icon: <Boxes size={19} />, cap: "manage" },
-    { href: "/tables", label: L("โต๊ะ & QR", "Tables & QR"), icon: <QrCode size={19} />, cap: "manage" },
+    { href: "/tables", label: L("โต๊ะ & QR", "Tables & QR"), icon: <QrCode size={19} />, cap: "manage", hide: p.shopType === "retail" && !p.qrOrdering },
     { href: "/reports", label: L("รายงาน", "Reports"), icon: <ChartColumn size={19} />, cap: "manage" },
     { href: "/accounting", label: L("บัญชี", "Accounting"), icon: <Wallet size={19} />, cap: "manage" },
     { href: "/staff", label: L("พนักงาน", "Staff"), icon: <Users size={19} />, cap: "admin" },

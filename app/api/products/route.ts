@@ -1,7 +1,8 @@
 import { prisma } from "@/lib/db";
 import { apiError, readJson, requireApi, str } from "@/lib/context";
-import { fail, ok } from "@/lib/http";
+import { fail, ok, productLimit } from "@/lib/http";
 import { parseMoney, round2 } from "@/lib/money";
+import { setProductGroups } from "@/lib/options";
 
 export const runtime = "nodejs";
 
@@ -13,6 +14,8 @@ export async function POST(req: Request) {
     const b = await readJson(req);
     const name = str(b.name, 80);
     if (!name) return apiError("กรอกชื่อสินค้า");
+    const limit = await productLimit(g.ctx.org, shop.id);
+    if (limit) return apiError(limit, 409, "plan_limit");
     const price = parseMoney(b.price, 1_000_000);
     const cost = parseMoney(b.cost ?? 0, 1_000_000);
     if (price === null) return apiError("ราคาไม่ถูกต้อง");
@@ -42,6 +45,7 @@ export async function POST(req: Request) {
           await tx.stockLog.create({ data: { shopId: shop.id, stockItemId: s.id, type: "receive", delta: stockQty, balanceAfter: stockQty, note: "ยอดเริ่มต้น", byName: actorName } });
         }
       }
+      await setProductGroups(tx, shop.id, p.id, b.optionGroupIds);
       return p;
     });
     return ok({ id: product.id });

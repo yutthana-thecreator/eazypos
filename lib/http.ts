@@ -4,7 +4,8 @@ import { Prisma } from "@prisma/client";
 import { prisma } from "./db";
 import { apiError } from "./context";
 import { OrderError } from "./orders";
-import { getPlan } from "./plans";
+import { effectivePlan, UNLIMITED, type Plan } from "./plans";
+import { bkkDate, monthStart } from "./dates";
 
 export function ok(data: Record<string, unknown> = {}): NextResponse {
   return NextResponse.json({ ok: true, ...data });
@@ -21,23 +22,44 @@ export function fail(e: unknown): NextResponse {
   return apiError("เกิดข้อผิดพลาด กรุณาลองใหม่", 500);
 }
 
-type Org = { id: string; plan: string };
+type Org = { id: string; plan: string; planStatus: string; trialEndsAt: Date | null; currentPeriodEnd: Date | null };
 
-/** ข้อความเมื่อชนลิมิตแพ็ก (null = ยังเพิ่มได้) */
+const upgrade = (plan: Plan) => (plan.id === "free" ? "สมัครแพ็กรายเดือนเพื่อปลดลิมิต" : "อัปเกรดแพ็กเพื่อเพิ่ม");
+
+/** ข้อความเมื่อชนลิมิตแพ็ก (null = ยังเพิ่มได้) — ใช้แพ็กที่ใช้จริง (หมดทดลอง = แพ็กฟรี) */
 export async function staffLimit(org: Org, shopId: string): Promise<string | null> {
-  const plan = getPlan(org.plan);
+  const plan = effectivePlan(org);
   const n = await prisma.staff.count({ where: { shopId, isActive: true } });
-  return n >= plan.maxStaff ? `แพ็ก${plan.name.th}เพิ่มพนักงานได้ ${plan.maxStaff} คนต่อร้าน — อัปเกรดแพ็กเพื่อเพิ่ม` : null;
+  return n >= plan.maxStaff ? `แพ็ก${plan.name.th}เพิ่มพนักงานได้ ${plan.maxStaff} คนต่อร้าน — ${upgrade(plan)}` : null;
 }
 
-export async function tableLimit(org: Org, shopId: string): Promise<string | null> {
-  const plan = getPlan(org.plan);
+export async function tableLimit(org: Org, shopId: string, adding = 1): Promise<string | null> {
+  const plan = effectivePlan(org);
   const n = await prisma.diningTable.count({ where: { shopId } });
-  return n >= plan.maxTables ? `แพ็ก${plan.name.th}สร้างโต๊ะ/จุดสั่งได้ ${plan.maxTables} จุดต่อร้าน — อัปเกรดแพ็กเพื่อเพิ่ม` : null;
+  return n + adding > plan.maxTables ? `แพ็ก${plan.name.th}สร้างโต๊ะ/จุดสั่งได้ ${plan.maxTables} จุดต่อร้าน (มีแล้ว ${n}) — ${upgrade(plan)}` : null;
 }
 
 export async function shopLimit(org: Org): Promise<string | null> {
-  const plan = getPlan(org.plan);
+  const plan = effectivePlan(org);
   const n = await prisma.shop.count({ where: { orgId: org.id } });
-  return n >= plan.maxShops ? `แพ็ก${plan.name.th}มีได้ ${plan.maxShops} ร้าน/สาขา — อัปเกรดแพ็กเพื่อเพิ่ม` : null;
+  return n >= plan.maxShops ? `แพ็ก${plan.name.th}มีได้ ${plan.maxShops} ร้าน/สาขา — ${upgrade(plan)}` : null;
+}
+
+export async function productLimit(org: Org, shopId: string, adding = 1): Promise<string | null> {
+  const plan = effectivePlan(org);
+  if (plan.maxProducts >= UNLIMITED) return null;
+  const n = await prisma.product.count({ where: { shopId } });
+  return n + adding > plan.maxProducts ? `แพ็ก${plan.name.th}มีสินค้า/เมนูได้ ${plan.maxProducts} รายการต่อร้าน (มีแล้ว ${n}) — ${upgrade(plan)}` : null;
+}
+
+/** บิลเดือนนี้ของร้าน (ไม่นับที่ยกเลิก) */
+export async function ordersThisMonth(shopId: string): Promise<number> {
+  return prisma.order.count({ where: { shopId, status: { not: "void" }, businessDate: { gte: monthStart(bkkDate()) } } });
+}
+
+export async function orderQuota(org: Org, shopId: string): Promise<string | null> {
+  const plan = effectivePlan(org);
+  if (plan.maxOrdersPerMonth >= UNLIMITED) return null;
+  const n = await ordersThisMonth(shopId);
+  return n >= plan.maxOrdersPerMonth ? `แพ็ก${plan.name.th}เปิดบิลได้ ${plan.maxOrdersPerMonth} บิลต่อเดือน (ครบแล้ว) — ${upgrade(plan)}` : null;
 }

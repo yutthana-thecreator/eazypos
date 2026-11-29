@@ -2,6 +2,7 @@ import { prisma } from "@/lib/db";
 import { requirePage } from "@/lib/context";
 import { getLang } from "@/lib/i18n-server";
 import { productImageUrl } from "@/lib/productImage";
+import { loadShopOptions } from "@/lib/optionLoad";
 import ProductsClient from "./ProductsClient";
 
 export const dynamic = "force-dynamic";
@@ -9,7 +10,7 @@ export const dynamic = "force-dynamic";
 export default async function ProductsPage({ searchParams }: { searchParams: Promise<{ welcome?: string }> }) {
   const ctx = await requirePage("manage");
   const { shop } = ctx;
-  const [categories, products] = await Promise.all([
+  const [categories, products, opts] = await Promise.all([
     prisma.category.findMany({ where: { shopId: shop.id }, orderBy: { sortOrder: "asc" }, select: { id: true, name: true, nameEn: true } }),
     prisma.product.findMany({
       where: { shopId: shop.id },
@@ -19,6 +20,7 @@ export default async function ProductsPage({ searchParams }: { searchParams: Pro
         stockLinks: { select: { qtyPerSale: true, stockItem: { select: { name: true, qty: true, unit: true } } } },
       },
     }),
+    loadShopOptions(shop.id),
   ]);
   return (
     <ProductsClient
@@ -27,7 +29,8 @@ export default async function ProductsPage({ searchParams }: { searchParams: Pro
       qrOrdering={shop.qrOrdering}
       welcome={(await searchParams).welcome === "1"}
       categories={categories}
-      products={products.map(({ imageAt, stockLinks, ...p }) => ({ ...p, img: productImageUrl(p.id, imageAt), stock: stockLinks.map((l) => ({ name: l.stockItem.name, qty: l.stockItem.qty, unit: l.stockItem.unit, per: l.qtyPerSale })) }))}
+      optionGroups={opts.groups}
+      products={products.map(({ imageAt, stockLinks, ...p }) => ({ ...p, img: productImageUrl(p.id, imageAt), groupIds: opts.byProduct.get(p.id) ?? [], stock: stockLinks.map((l) => ({ name: l.stockItem.name, qty: l.stockItem.qty, unit: l.stockItem.unit, per: l.qtyPerSale })) }))}
     />
   );
 }

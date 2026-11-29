@@ -10,19 +10,14 @@ import { round2 } from "./money";
 
 type Tx = Prisma.TransactionClient;
 
-/** ข้อผิดพลาดที่ควรแสดงให้ผู้ใช้เห็น (API แปลงเป็น HTTP status ตาม .status) */
-export class OrderError extends Error {
-  status: number;
-  constructor(message: string, status = 400) {
-    super(message);
-    this.status = status;
-  }
-}
+export { OrderError } from "./orders-error";
+import { OrderError } from "./orders-error";
+import { applyOptions, loadProductGroups } from "./options";
 
 export const PAYMENT_METHODS = ["cash", "promptpay", "transfer", "card"] as const;
 export type PaymentMethod = (typeof PAYMENT_METHODS)[number];
 
-export type LineInput = { productId?: string; name?: string; price?: number; qty: number; note: string };
+export type LineInput = { productId?: string; name?: string; price?: number; qty: number; note: string; optionIds?: string[] };
 
 const MAX_LINES = 100;
 const MAX_QTY = 999;
@@ -37,7 +32,10 @@ export function parseLines(raw: unknown, allowCustom: boolean): LineInput[] {
     const qty = Number(o.qty);
     if (!Number.isInteger(qty) || qty < 1 || qty > MAX_QTY) throw new OrderError("จำนวนไม่ถูกต้อง");
     const note = String(o.note ?? "").trim().slice(0, 120);
-    if (typeof o.productId === "string" && o.productId) return { productId: o.productId, qty, note };
+    if (typeof o.productId === "string" && o.productId) {
+      const optionIds = Array.isArray(o.optionIds) ? [...new Set(o.optionIds.filter((x): x is string => typeof x === "string").slice(0, 30))] : [];
+      return { productId: o.productId, qty, note, optionIds };
+    }
     if (!allowCustom) throw new OrderError("รายการไม่ถูกต้อง");
     const name = String(o.name ?? "").trim().slice(0, 80);
     const price = Number(o.price);
@@ -53,6 +51,15 @@ async function nextOrderNumber(tx: Tx, shopId: string): Promise<number> {
     UPDATE "Shop" SET "orderSeq" = "orderSeq" + 1 WHERE "id" = ${shopId} RETURNING "orderSeq"`;
   if (!rows[0]) throw new OrderError("ไม่พบร้าน", 404);
   return rows[0].orderSeq;
+}
+
+/** เลขคิวรายวันของร้าน — ข้ามวัน (เวลาไทย) เริ่มที่ 1 ใหม่ · คำสั่งเดียว (atomic) */
+async function nextQueueNo(tx: Tx, shopId: string): Promise<number> {
+  const today = bkkDate();
+  const rows = await tx.$queryRaw<{ queueSeq: number }[]>`
+    UPDATE "Shop" SET "queueSeq" = CASE WHEN "queueDate" = ${today} THEN "queueSeq" + 1 ELSE 1 END, "queueDate" = ${today}
+    WHERE "id" = ${shopId} RETURNING "queueSeq"`;
+  return rows[0]?.queueSeq ?? 1;
 }
 
 /** ล็อกแถวออเดอร์ (ของร้านนี้เท่านั้น) จนจบ transaction */
@@ -104,7 +111,7 @@ async function applyStock(
 }
 
 export type CreateOrderInput = {
-  shop: { id: string; useKitchen: boolean };
+  shop: { id: string; useKitchen: boolean; useQueue?: boolean };
   lines: LineInput[];
   source: "pos" | "qr";
   /** true = ลูกค้าสั่งผ่าน QR: ซ่อนสินค้าที่ไม่ขายผ่าน QR/หมด และรอพนักงานรับออเดอร์ก่อน (ยังไม่ตัดสต็อก) */
@@ -126,22 +133,27 @@ export async function createOrder(tx: Tx, o: CreateOrderInput) {
     ? await tx.product.findMany({ where: { id: { in: ids }, shopId: o.shop.id, active: true } })
     : [];
   const byId = new Map(products.map((p) => [p.id, p]));
+  const groupsOf = await loadProductGroups(tx, o.shop.id, ids);
 
   const items = o.lines.map((l) => {
-    if (!l.productId) return { productId: null, name: l.name!, nameEn: "", price: l.price!, cost: 0, qty: l.qty, note: l.note };
+    if (!l.productId) return { productId: null, name: l.name!, nameEn: "", price: l.price!, cost: 0, qty: l.qty, note: l.note, options: "" };
     const p = byId.get(l.productId);
     if (!p) throw new OrderError("มีสินค้าที่ถูกลบหรือปิดการขายแล้ว กรุณาเลือกใหม่", 409);
     if (o.fromCustomer && (!p.showOnQr || p.soldOut)) throw new OrderError(`"${p.name}" หมดหรือปิดรับออเดอร์แล้ว`, 409);
-    return { productId: p.id, name: p.name, nameEn: p.nameEn, price: p.price, cost: p.cost, qty: l.qty, note: l.note };
+    // ราคาตัวเลือกคำนวณจากฐานข้อมูล · ราคาต่อหน่วย = ราคาเมนู + ตัวเลือก
+    const opt = applyOptions(p.name, groupsOf.get(p.id) ?? [], l.optionIds ?? []);
+    return { productId: p.id, name: p.name, nameEn: p.nameEn, price: round2(p.price + opt.extra), cost: p.cost, qty: l.qty, note: l.note, options: opt.text };
   });
 
   const subtotal = round2(items.reduce((s, i) => s + i.price * i.qty, 0));
   const number = await nextOrderNumber(tx, o.shop.id);
+  const queueNo = o.shop.useQueue ? await nextQueueNo(tx, o.shop.id) : null;
   const pending = o.fromCustomer;
   const order = await tx.order.create({
     data: {
       shopId: o.shop.id,
       number,
+      queueNo,
       businessDate: bkkDate(),
       source: o.source,
       tableId: o.table?.id ?? null,

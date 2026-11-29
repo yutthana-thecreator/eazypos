@@ -11,7 +11,7 @@ import { redirect } from "next/navigation";
 import { NextResponse } from "next/server";
 import { prisma } from "./db";
 import { getCurrentUser, SHOP_COOKIE } from "./auth";
-import { isActiveSubscription } from "./plans";
+import { effectivePlan } from "./plans";
 import { logAdmin } from "./adminAudit";
 import { can, homeFor, type Role, type Capability } from "./roles";
 
@@ -29,7 +29,9 @@ export const getContext = cache(async () => {
       where: { id: staffId, isActive: true, shop: { orgId: org.id } },
       include: { shop: true },
     });
-    if (staff) {
+    // แพ็กฟรี: พนักงานของสาขาที่เกินลิมิตใช้ไม่ได้
+    const allowedShops = staff ? await prisma.shop.findMany({ where: { orgId: org.id }, orderBy: { createdAt: "asc" }, take: effectivePlan(org).maxShops, select: { id: true } }) : [];
+    if (staff && allowedShops.some((s) => s.id === staff.shopId)) {
       const role = (["manager", "cashier", "kitchen"].includes(staff.role) ? staff.role : "cashier") as Role;
       return { user, org, shop: staff.shop, staff: { id: staff.id, name: staff.name, role }, role, actorName: staff.name, impersonatedBy: user.impersonatedBy };
     }
@@ -39,7 +41,8 @@ export const getContext = cache(async () => {
     return null;
   }
 
-  const shops = await prisma.shop.findMany({ where: { orgId: org.id }, orderBy: { createdAt: "asc" } });
+  // แพ็กฟรี (หมดทดลอง/หมดอายุ): ใช้ได้เฉพาะร้านแรก ๆ ตามลิมิต · สาขาที่เกินยังอยู่ครบ กลับมาใช้ได้เมื่อจ่าย
+  const shops = await prisma.shop.findMany({ where: { orgId: org.id }, orderBy: { createdAt: "asc" }, take: effectivePlan(org).maxShops });
   if (shops.length === 0) return null; // สมัครสร้างร้านแรกให้เสมอ — ไม่ควรเกิด
   const want = (await cookies()).get(SHOP_COOKIE)?.value;
   const shop = shops.find((s) => s.id === want) ?? shops[0];
@@ -60,7 +63,6 @@ export async function requirePage(cap?: Capability, opts: { allowInactive?: bool
   // แอดมินเข้าจัดการแทน: เข้าได้แม้ร้านถูกระงับหรือแพ็กหมดอายุ (เช่น ตั้งร้านให้ลูกค้าก่อนจ่าย)
   if (!ctx.impersonatedBy) {
     if (ctx.org.suspended) redirect("/suspended");
-    if (!opts.allowInactive && !isActiveSubscription(ctx.org)) redirect("/billing");
   }
   if (cap && !can(ctx.role, cap)) redirect(homeFor(ctx.role));
   return ctx;
@@ -92,10 +94,6 @@ export async function requireApi(cap?: Capability, opts: { allowInactive?: boole
     return { ctx };
   }
   if (ctx.org.suspended) return { error: apiError("บัญชีถูกระงับการใช้งาน — กรุณาติดต่อผู้ดูแลระบบ", 403, "suspended") };
-  if (!opts.allowInactive && !isActiveSubscription(ctx.org)) {
-    const reason = ctx.org.planStatus === "trialing" ? "ช่วงทดลองใช้หมดอายุแล้ว" : "แพ็กเกจหมดอายุ";
-    return { error: apiError(`${reason} — กรุณาต่ออายุแพ็กเกจเพื่อใช้งานต่อ`, 402, "inactive_plan") };
-  }
   if (cap && !can(ctx.role, cap)) return { error: apiError("สิทธิ์ของผู้ใช้นี้ไม่พอสำหรับการทำรายการนี้", 403, "forbidden_role") };
   return { ctx };
 }
