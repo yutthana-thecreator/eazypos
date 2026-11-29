@@ -23,7 +23,7 @@ export default async function HomePage() {
     { icon: <ChefHat size={20} />, title: L("จอครัว", "Kitchen display"), text: L("ออเดอร์ขึ้นจอครัวทันที เห็นว่าโต๊ะไหนรอนานเท่าไร", "Orders reach the kitchen screen at once, with how long each table has waited.") },
     { icon: <Boxes size={20} />, title: L("สต็อกตัดอัตโนมัติ", "Automatic stock"), text: L("ขายแล้วตัดสต็อกสินค้าหรือวัตถุดิบตามสูตร เตือนเมื่อใกล้หมด", "Each sale deducts products or ingredients by recipe, with low-stock alerts.") },
     { icon: <ChartColumn size={20} />, title: L("รายงานยอดขาย", "Sales reports"), text: L("ยอดรายวัน แยกวิธีชำระ สินค้าขายดี ช่วงเวลาขายดี ส่งออก CSV", "Daily totals, payment methods, best sellers, busy hours, CSV export.") },
-    { icon: <Wallet size={20} />, title: L("บัญชีรายรับ-รายจ่าย", "Income & expenses"), text: L("กรอกรายจ่าย ระบบรวมกับยอดขายแล้วบอกกำไรสุทธิ", "Enter your expenses; EazyPOS combines them with sales to show net profit.") },
+    { icon: <Wallet size={20} />, title: L("บัญชีรายรับ-รายจ่าย", "Income & expenses"), text: L("กรอกรายจ่าย ระบบรวมกับยอดขายแล้วบอกกำไรสุทธิ", "Enter your expenses; EzyPOS combines them with sales to show net profit.") },
   ];
 
   return (
@@ -32,7 +32,7 @@ export default async function HomePage() {
         <div className="hero-ezy" aria-hidden="true"><EzyAvatar mood="hello" size={150} bob /></div>
         <p className="hero-kicker">{L("👋 น้อง Ezy เพื่อนแสนดีที่ช่วยดูแลร้านของคุณ", "👋 Meet Ezy — your friendly business buddy")}</p>
         <h1>{L("ระบบขายหน้าร้าน ที่ร้านเล็กใช้ได้ตั้งแต่วันแรก", "A point of sale small shops can use from day one")}</h1>
-        <p className="lead">{L("EazyPOS สำหรับร้านอาหาร คาเฟ่ และร้านค้าปลีก ใช้บนมือถือ แท็บเล็ต หรือคอมที่มีอยู่ ไม่ต้องซื้อเครื่องเฉพาะ", "EazyPOS for restaurants, cafés and retail shops. Runs on the phone, tablet or computer you already have.")}</p>
+        <p className="lead">{L("EzyPOS สำหรับร้านอาหาร คาเฟ่ และร้านค้าปลีก ใช้บนมือถือ แท็บเล็ต หรือคอมที่มีอยู่ ไม่ต้องซื้อเครื่องเฉพาะ", "EzyPOS for restaurants, cafés and retail shops. Runs on the phone, tablet or computer you already have.")}</p>
         <div className="row">
           <Link className="btn lg" href="/signup">{L(`ทดลองใช้ฟรี ${TRIAL_DAYS} วัน`, `Try free for ${TRIAL_DAYS} days`)}</Link>
           <Link className="btn ghost lg" href="/login">{L("เข้าสู่ระบบ", "Sign in")}</Link>

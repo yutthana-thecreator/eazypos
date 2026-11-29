@@ -1,6 +1,6 @@
 // สร้าง PromptPay QR (มาตรฐาน EMVCo ของธนาคารแห่งประเทศไทย)
 // ใช้ 2 ที่: (1) ลูกค้าจ่ายค่าอาหาร/สินค้าให้ร้าน → เลข PromptPay ของร้าน (Shop.promptpayId)
-//            (2) ร้านจ่ายค่าแพ็ก EazyPOS → เลขของระบบ (env PROMPTPAY_ID)
+//            (2) ร้านจ่ายค่าแพ็ก EzyPOS → เลขของระบบ (env PROMPTPAY_ID)
 import QRCode from "qrcode";
 
 /** true ถ้าเป็นเบอร์มือถือ 10 หลัก หรือเลขประจำตัว 13 หลัก */

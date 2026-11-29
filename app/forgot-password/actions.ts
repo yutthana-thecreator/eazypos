@@ -24,7 +24,7 @@ export async function forgotAction(_prev: ForgotState, formData: FormData): Prom
     const mins = Math.round(RESET_TTL_MS / 60000);
     const r = await sendEmail({
       to: user.email,
-      subject: en ? "Reset your EazyPOS password" : "ตั้งรหัสผ่านใหม่ EazyPOS",
+      subject: en ? "Reset your EzyPOS password" : "ตั้งรหัสผ่านใหม่ EzyPOS",
       html: `<div style="font-family:system-ui,sans-serif;max-width:520px;margin:auto;color:#1c1b18">
   <h2 style="margin:0 0 12px">${en ? "Reset your password" : "ตั้งรหัสผ่านใหม่"}</h2>
   <p>${en ? `We received a request to reset the password for ${escHtml(user.email)}.` : `มีคำขอตั้งรหัสผ่านใหม่สำหรับบัญชี ${escHtml(user.email)}`}</p>

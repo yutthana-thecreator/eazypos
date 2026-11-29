@@ -44,7 +44,7 @@ export async function GET(req: Request) {
   return new Response("﻿" + rows.join("\r\n"), {
     headers: {
       "Content-Type": "text/csv; charset=utf-8",
-      "Content-Disposition": `attachment; filename="eazypos-sales-${from}_${to}.csv"`,
+      "Content-Disposition": `attachment; filename="ezypos-sales-${from}_${to}.csv"`,
       "Cache-Control": "no-store",
     },
   });

@@ -40,7 +40,7 @@ export default function ImportModal({ lang, onClose, onDone }: { lang: Lang; onC
   function downloadTemplate() {
     const url = URL.createObjectURL(new Blob([templateCsv()], { type: "text/csv;charset=utf-8" }));
     const a = document.createElement("a");
-    a.href = url; a.download = "eazypos-สินค้า-ตัวอย่าง.csv"; a.click();
+    a.href = url; a.download = "ezypos-สินค้า-ตัวอย่าง.csv"; a.click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
 

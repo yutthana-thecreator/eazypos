@@ -126,7 +126,7 @@ export default function AppShell(p: Props) {
         <div className="side-top">
           <Link href="/pos" className="logo" onClick={() => setOpen(false)}>
             <EzyAvatar mood="hello" size={36} />
-            <span>Eazy<b>POS</b></span>
+            <span>Ezy<b>POS</b></span>
           </Link>
           <button className="side-close" onClick={() => setOpen(false)} aria-label={L("ปิดเมนู", "Close menu")}><X size={20} /></button>
         </div>
@@ -172,7 +172,7 @@ export default function AppShell(p: Props) {
       <div>
         <div className="topbar no-print">
           <button onClick={() => setOpen(true)} aria-label={L("เมนู", "Menu")}><Menu size={20} /></button>
-          <div className="title">{current?.label ?? "EazyPOS"} · {p.shopName}</div>
+          <div className="title">{current?.label ?? "EzyPOS"} · {p.shopName}</div>
           {/* คนที่ใช้งานอยู่ (โหมดพนักงาน = ชื่อพนักงาน) · แตะเพื่อเปิดเมนูเปลี่ยนพนักงาน/ออกจากระบบ */}
           <button className={`topbar-who${p.staffMode ? " staff" : ""}`} onClick={() => setOpen(true)} aria-label={`${L("ผู้ใช้งาน", "Signed in as")}: ${p.actorName} (${roleLabel[p.role]})`}>
             <strong>{p.actorName}</strong>

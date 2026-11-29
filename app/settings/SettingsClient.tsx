@@ -166,8 +166,8 @@ export default function SettingsClient({ lang, shop, shops, maxShops }: { lang: 
             <h2>{L("การพิมพ์ใบเสร็จ", "Printing receipts")}</h2>
             <p className="small muted" style={{ margin: 0 }}>
               {L(
-                "EazyPOS พิมพ์ผ่านหน้าต่างพิมพ์ของเบราว์เซอร์ ใช้ได้กับเครื่องพิมพ์ความร้อน 58/80 มม. ที่ติดตั้งไว้ในเครื่อง (USB / Bluetooth / Wi-Fi) ตั้งเครื่องพิมพ์นั้นเป็นค่าเริ่มต้น และตั้งขอบกระดาษเป็น \"ไม่มี\" ในหน้าต่างพิมพ์ครั้งแรก",
-                "EazyPOS prints through the browser print dialog and works with any 58/80 mm thermal printer installed on the device (USB / Bluetooth / Wi-Fi). Make it the default printer and set margins to \"None\" the first time.",
+                "EzyPOS พิมพ์ผ่านหน้าต่างพิมพ์ของเบราว์เซอร์ ใช้ได้กับเครื่องพิมพ์ความร้อน 58/80 มม. ที่ติดตั้งไว้ในเครื่อง (USB / Bluetooth / Wi-Fi) ตั้งเครื่องพิมพ์นั้นเป็นค่าเริ่มต้น และตั้งขอบกระดาษเป็น \"ไม่มี\" ในหน้าต่างพิมพ์ครั้งแรก",
+                "EzyPOS prints through the browser print dialog and works with any 58/80 mm thermal printer installed on the device (USB / Bluetooth / Wi-Fi). Make it the default printer and set margins to \"None\" the first time.",
               )}
             </p>
           </div>

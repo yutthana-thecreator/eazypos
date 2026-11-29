@@ -1,4 +1,4 @@
-# STATUS — EazyPOS อยู่ตรงไหนตอนนี้
+# STATUS — EzyPOS อยู่ตรงไหนตอนนี้
 
 > **อัปเดตล่าสุด:** 2026-11-29 · เก็บให้สั้น
 
@@ -48,7 +48,7 @@
 
 - **ราคาและลิมิตแพ็ก** ใน `lib/plans.ts` (199 / 399 บาท) เป็นค่าตั้งต้น **เจ้าของยังไม่ได้ยืนยัน**
 - **โดเมน ezypos.co** (2026-11-28): DNS อยู่ที่ Namecheap (Advanced DNS) · A `@` 216.150.1.1 + CNAME `www` → Vercel · TXT `resend._domainkey` + CNAME `send`/`rsend` + TXT `_dmarc` → Resend (region Tokyo) · `NEXT_PUBLIC_APP_URL=https://www.ezypos.co` แล้ว redeploy · ป้าย QR โต๊ะที่พิมพ์ก่อนหน้านี้ชี้ไปโดเมนเก่า (ยังใช้ได้ แต่ควรพิมพ์ใหม่)
-- **อีเมล:** `RESEND_API_KEY` + `EMAIL_FROM=EazyPOS <no-reply@ezypos.co>` ตั้งแล้ว · ใส่ DNS ของ Resend แล้ว รอ Resend ยืนยันโดเมน → จากนั้นทดสอบ "ลืมรหัสผ่าน" บนเว็บจริง
+- **อีเมล:** `RESEND_API_KEY` + `EMAIL_FROM=EzyPOS <no-reply@ezypos.co>` ตั้งแล้ว · ใส่ DNS ของ Resend แล้ว รอ Resend ยืนยันโดเมน → จากนั้นทดสอบ "ลืมรหัสผ่าน" บนเว็บจริง
 - ยังไม่เคยทดสอบ: พิมพ์กับเครื่องพิมพ์ความร้อนจริง · สแกน PromptPay QR ด้วยแอปธนาคารจริง · เครื่องสแกนบาร์โค้ดจริง · ส่งอีเมลผ่าน Resend
 - หน้าเงื่อนไขการใช้บริการ / นโยบายความเป็นส่วนตัว (ต้องมีก่อนเปิดขาย)
 - รายการที่ตั้งใจเลื่อนไปเฟสถัดไป ดู `CLAUDE.md` ข้อ 7

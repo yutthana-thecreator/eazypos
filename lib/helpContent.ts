@@ -217,7 +217,7 @@ export const GUIDES: Guide[] = [
   },
   {
     id: "billing",
-    title: ["แพ็กเกจและการชำระค่าบริการ", "Plan and paying for EazyPOS"],
+    title: ["แพ็กเกจและการชำระค่าบริการ", "Plan and paying for EzyPOS"],
     cap: "admin",
     steps: [
       ["\"แพ็กเกจ\" → เลือก \"รายเดือน\" หรือ \"รายปี\" (จ่าย 10 เดือน ใช้ 12) → เลือกแพ็ก", "\"Plan\" → choose monthly or yearly (pay 10 months, use 12) → pick a plan"],
@@ -238,7 +238,7 @@ export const FAQ: Faq[] = [
   { q: ["ใช้หลายเครื่องพร้อมกันได้ไหม", "Can I use several devices at once?"], a: ["ได้ ล็อกอินบัญชีเดียวกันได้หลายเครื่อง ข้อมูลอัปเดตถึงกันภายในไม่กี่วินาที กดรับเงินบิลเดียวกันพร้อมกันระบบจะรับครั้งเดียว", "Yes. Sign in on each device; updates appear within seconds and the same bill can only be paid once"] },
   { q: ["ใช้กับมือถือ แท็บเล็ต หรือคอมพิวเตอร์อะไรได้บ้าง", "Which devices work?"], a: ["ใช้ผ่านเว็บเบราว์เซอร์ (Chrome, Safari, Edge) บนมือถือ แท็บเล็ต หรือคอมพิวเตอร์ ไม่ต้องติดตั้งแอป ต้องต่ออินเทอร์เน็ต", "Any modern browser (Chrome, Safari, Edge) on phone, tablet or computer. No install needed; internet required"] },
   { q: ["อินเทอร์เน็ตหลุดขายได้ไหม", "Can I sell offline?"], a: ["ยังไม่ได้ ระบบต้องต่ออินเทอร์เน็ตตอนบันทึกการขาย แนะนำเปิดฮอตสปอตมือถือสำรองไว้", "Not yet — saving a sale needs internet. Keep a phone hotspot as backup"] },
-  { q: ["เงิน PromptPay เข้าบัญชีใคร ระบบตรวจยอดให้ไหม", "Whose account gets PromptPay money? Is it checked?"], a: ["เงินเข้าบัญชีร้านโดยตรงตามเลข PromptPay ที่ตั้งไว้ EazyPOS ไม่ผ่านเงิน และยังไม่ตรวจยอดอัตโนมัติ — ดูแจ้งเตือนในแอปธนาคารก่อนกด \"ได้รับเงินแล้ว\"", "Straight into your shop account. EazyPOS never holds the money and doesn't verify it yet — check your bank app before pressing \"Received\""] },
+  { q: ["เงิน PromptPay เข้าบัญชีใคร ระบบตรวจยอดให้ไหม", "Whose account gets PromptPay money? Is it checked?"], a: ["เงินเข้าบัญชีร้านโดยตรงตามเลข PromptPay ที่ตั้งไว้ EzyPOS ไม่ผ่านเงิน และยังไม่ตรวจยอดอัตโนมัติ — ดูแจ้งเตือนในแอปธนาคารก่อนกด \"ได้รับเงินแล้ว\"", "Straight into your shop account. EzyPOS never holds the money and doesn't verify it yet — check your bank app before pressing \"Received\""] },
   { q: ["ให้ลูกค้าสแกน QR แล้วจ่ายเงินก่อนส่งครัวได้ไหม", "Can QR customers pay before the order goes to the kitchen?"], a: ["ได้ ตั้งที่ \"ตั้งค่าร้าน\" → \"จ่ายก่อนส่งครัว\" ลูกค้าเลือกสแกนจ่าย PromptPay (ยอดตรงตามออเดอร์) หรือจ่ายเงินสดที่เคาน์เตอร์ ออเดอร์จะยังไม่เข้าครัวจนกว่าพนักงานกด \"รับเงินและส่งครัว\" — ระบบไม่ตรวจยอดโอนให้ ต้องดูในแอปธนาคารก่อนยืนยัน", "Yes — \"Settings\" → \"Pay first\". Customers pay by PromptPay (exact amount) or cash at the counter; the order only reaches the kitchen after staff press \"Take payment & send\". Transfers aren't auto-verified — check your bank app first"] },
   { q: ["ใบเสร็จออก VAT ได้ไหม", "Can receipts show VAT?"], a: ["ได้ เจ้าของตั้งที่ \"ตั้งค่าร้าน\" → VAT 7% (ราคาขายรวม VAT แล้ว) และใส่เลขประจำตัวผู้เสียภาษี ใบเสร็จจะแยกมูลค่าก่อน VAT และ VAT", "Yes. Owner sets VAT 7% (prices include VAT) and the tax ID in \"Settings\"; receipts then show pre-VAT and VAT"], cap: "admin" },
   { q: ["ใช้เครื่องพิมพ์รุ่นไหนได้", "Which printers work?"], a: ["เครื่องพิมพ์ความร้อน 58 หรือ 80 มม. ที่เครื่องขายมองเห็นเป็นเครื่องพิมพ์ปกติ (USB/Bluetooth/Wi-Fi) พิมพ์ผ่านหน้าต่างพิมพ์ของเบราว์เซอร์", "Any 58/80 mm thermal printer your device sees as a normal printer (USB/Bluetooth/Wi-Fi), printed via the browser"] },

@@ -1,4 +1,4 @@
-/* EazyPOS — CSS ล้วน (ไม่ใช้ Tailwind) · ออกแบบให้กดด้วยนิ้วบนแท็บเล็ต/มือถือเป็นหลัก */
+/* EzyPOS — CSS ล้วน (ไม่ใช้ Tailwind) · ออกแบบให้กดด้วยนิ้วบนแท็บเล็ต/มือถือเป็นหลัก */
 :root {
   /* ธีม "Friendly Buddy · Playful" — สีแบรนด์ EzyPOS (ทุกคู่สีตัวอักษร/พื้น ผ่าน WCAG AA ≥ 4.5) */
   --bg: #fff9ef;          /* Soft Cream */

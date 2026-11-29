@@ -14,7 +14,7 @@ export default function SignupForm({ lang, trialDays }: { lang: Lang; trialDays:
     <div className="auth-wrap">
       <div className="auth-card">
         <div className="auth-ezy"><Ezy mood="happy" tone="happy" size={64}>{L("ยินดีต้อนรับครับ! เริ่มขายได้ในไม่กี่นาที", "Welcome! You'll be selling in minutes")}</Ezy></div>
-        <h1>{L("สมัครใช้ EazyPOS", "Create your EazyPOS account")}</h1>
+        <h1>{L("สมัครใช้ EzyPOS", "Create your EzyPOS account")}</h1>
         <p className="sub">{L(`ทดลองใช้ฟรี ${trialDays} วัน ไม่ต้องใส่บัตร`, `${trialDays}-day free trial, no card needed`)}</p>
         <form className="form-grid" action={formAction}>
           <div>

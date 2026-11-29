@@ -134,7 +134,7 @@ export default function PayModal({ lang, title, subtotal, hasPromptpay, onConfir
 
         {(method === "transfer" || method === "card") && (
           <div className="alert info" style={{ marginTop: 12 }}>
-            {L("ระบบบันทึกวิธีชำระไว้เท่านั้น — ตรวจยอดเข้าเองก่อนกดยืนยัน", "EazyPOS only records the method — check the payment yourself before confirming")}
+            {L("ระบบบันทึกวิธีชำระไว้เท่านั้น — ตรวจยอดเข้าเองก่อนกดยืนยัน", "EzyPOS only records the method — check the payment yourself before confirming")}
           </div>
         )}
 

@@ -10,7 +10,7 @@ import { AdminLogout, OrgActions, PaymentActions } from "./AdminActions";
 
 export const dynamic = "force-dynamic";
 
-// หน้าแอดมินระบบ (ภาษาไทยอย่างเดียว — ใช้เฉพาะเจ้าของ EazyPOS)
+// หน้าแอดมินระบบ (ภาษาไทยอย่างเดียว — ใช้เฉพาะเจ้าของ EzyPOS)
 export default async function AdminPage() {
   if (!(await isAdmin())) redirect("/login");
 
@@ -36,7 +36,7 @@ export default async function AdminPage() {
     <div className="main" style={{ maxWidth: 1200, margin: "0 auto" }}>
       <div className="page-head">
         <div>
-          <h1>ผู้ดูแลระบบ EazyPOS</h1>
+          <h1>ผู้ดูแลระบบ EzyPOS</h1>
           <p className="sub">บัญชีร้านทั้งหมด {orgs.length} · รายได้ต่อเดือนโดยประมาณ {fmtBaht(mrr)}</p>
         </div>
         <AdminLogout />

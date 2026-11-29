@@ -36,7 +36,7 @@ export async function sendAdminPaymentNotice(d: { orgName: string; planName: str
   if (!to || !KEY) return;
   await sendEmail({
     to,
-    subject: `EazyPOS: ${d.orgName} แจ้งโอน ${d.amount.toLocaleString("th-TH")} บาท`,
+    subject: `EzyPOS: ${d.orgName} แจ้งโอน ${d.amount.toLocaleString("th-TH")} บาท`,
     html: `<p>ร้าน <b>${escHtml(d.orgName)}</b> แจ้งโอนค่าแพ็ก ${escHtml(d.planName)} (${escHtml(d.cycleLabel)}) ${d.amount.toLocaleString("th-TH")} บาท</p><p>ตรวจยอดเข้าบัญชีแล้วยืนยันที่หน้า /admin</p>`,
   });
 }

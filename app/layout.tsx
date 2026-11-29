@@ -21,8 +21,8 @@ import { getLang } from "@/lib/i18n-server";
 import { EzyAvatar } from "./components/Ezy";
 
 export const metadata: Metadata = {
-  title: "EazyPOS — ระบบขายหน้าร้านรายเดือน",
-  description: "EazyPOS · POS สำหรับร้านอาหาร คาเฟ่ และร้านค้าปลีกขนาดเล็ก-กลาง — ขาย รับเงิน QR สั่งอาหาร จอครัว สต็อก บัญชี ในที่เดียว",
+  title: "EzyPOS — ระบบขายหน้าร้านรายเดือน",
+  description: "EzyPOS · POS สำหรับร้านอาหาร คาเฟ่ และร้านค้าปลีกขนาดเล็ก-กลาง — ขาย รับเงิน QR สั่งอาหาร จอครัว สต็อก บัญชี ในที่เดียว",
 };
 
 export const viewport: Viewport = { width: "device-width", initialScale: 1, themeColor: "#14211f" };
@@ -95,7 +95,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           <div className="inner">
             <a href={isAdminArea ? "/admin" : "/"} className="logo">
               <EzyAvatar mood="hello" size={34} />
-              <span>Eazy<b>POS</b></span>
+              <span>Ezy<b>POS</b></span>
             </a>
             {isAdminArea && <span className="badge">{L("ผู้ดูแลระบบ", "Admin")}</span>}
             <div className="row" style={{ marginLeft: "auto" }}>

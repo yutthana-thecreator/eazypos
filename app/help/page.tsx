@@ -6,7 +6,7 @@ import { supportContact, supportInbox } from "@/lib/support";
 import HelpClient from "./HelpClient";
 
 export const dynamic = "force-dynamic";
-export const metadata: Metadata = { title: "ช่วยเหลือ · EazyPOS" };
+export const metadata: Metadata = { title: "ช่วยเหลือ · EzyPOS" };
 
 // ศูนย์ช่วยเหลือ — ทุกบทบาทเปิดได้ และเปิดได้แม้แพ็กหมดอายุ (ต้องติดต่อเราได้เสมอ)
 export default async function HelpPage() {

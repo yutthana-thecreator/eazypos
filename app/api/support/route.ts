@@ -32,7 +32,7 @@ export async function POST(req: Request) {
     const r = await sendEmail({
       to: inbox,
       replyTo: user.email,
-      subject: `[EazyPOS ช่วยเหลือ] ${topic.th} — ${org.name}`,
+      subject: `[EzyPOS ช่วยเหลือ] ${topic.th} — ${org.name}`,
       html: `<div style="font-family:system-ui,sans-serif;max-width:620px;color:#1c1b18">
   <h2 style="margin:0 0 10px">${escHtml(topic.th)}</h2>
   <div style="white-space:pre-wrap;padding:12px;border:1px solid #e3e0d8;border-radius:8px;background:#faf9f6">${escHtml(message)}</div>
@@ -55,7 +55,7 @@ export async function POST(req: Request) {
     // สำเนาถึงผู้แจ้ง (ไม่สำเร็จก็ไม่เป็นไร — คำขอถึงทีมแล้ว)
     await sendEmail({
       to: user.email,
-      subject: "EazyPOS ได้รับคำขอความช่วยเหลือของคุณแล้ว",
+      subject: "EzyPOS ได้รับคำขอความช่วยเหลือของคุณแล้ว",
       html: `<div style="font-family:system-ui,sans-serif;max-width:560px;color:#1c1b18">
   <p>เราได้รับเรื่อง <b>${escHtml(topic.th)}</b> ของร้าน ${escHtml(org.name)} แล้ว ทีมงานจะติดต่อกลับโดยเร็ว</p>
   <div style="white-space:pre-wrap;padding:12px;border:1px solid #e3e0d8;border-radius:8px;background:#faf9f6">${escHtml(message)}</div>
