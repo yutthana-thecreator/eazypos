@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Boxes, ChefHat, ChartColumn, QrCode, ShoppingCart, Wallet } from "lucide-react";
@@ -10,6 +11,20 @@ import { PLANS, PLAN_IDS, TRIAL_DAYS } from "@/lib/plans";
 import { EzyAvatar } from "./components/Ezy";
 
 export const dynamic = "force-dynamic";
+
+// SEO หน้าแรก — canonical, Open Graph, ข้อมูลโครงสร้าง (JSON-LD)
+const SEO_TITLE = "EzyPOS — ระบบ POS ร้านอาหาร คาเฟ่ ร้านค้า ใช้บนมือถือ สั่งอาหารผ่าน QR";
+const SEO_DESC = "ระบบขายหน้าร้านสำหรับร้านอาหาร คาเฟ่ และร้านค้าปลีก ใช้บนมือถือหรือแท็บเล็ต รับ PromptPay ลูกค้าสั่งผ่าน QR จอครัว ตัดสต็อกอัตโนมัติ รายงานยอดขาย · Point of sale for restaurants, cafés and retail on a phone or tablet, with PromptPay, QR table ordering, a kitchen screen, automatic stock and sales reports.";
+export const metadata: Metadata = {
+  metadataBase: new URL("https://www.ezypos.co"),
+  title: { absolute: SEO_TITLE },
+  description: SEO_DESC,
+  keywords: ["ระบบ POS", "POS ร้านอาหาร", "ระบบขายหน้าร้าน", "สั่งอาหาร QR", "POS คาเฟ่", "restaurant POS", "mobile POS"],
+  alternates: { canonical: "/" },
+  openGraph: { type: "website", siteName: "EzyPOS", url: "/", locale: "th_TH", title: SEO_TITLE, description: SEO_DESC, images: [{ url: "/og-image.png", width: 1200, height: 630 }] },
+  twitter: { card: "summary_large_image", title: SEO_TITLE, description: SEO_DESC, images: ["/og-image.png"] },
+};
+const JSON_LD = {"@context": "https://schema.org", "@graph": [{"@type": "SoftwareApplication", "name": "EzyPOS", "url": "https://www.ezypos.co/", "description": "Point of sale for restaurants, cafés and retail on a phone or tablet, with PromptPay, QR table ordering, a kitchen screen, automatic stock and sales reports.", "applicationCategory": "BusinessApplication", "operatingSystem": "Web, iOS, Android (browser)", "inLanguage": "th, en", "image": "https://www.ezypos.co/og-image.png", "featureList": "Counter sales; cash and PromptPay QR; QR table ordering; kitchen display; queue numbers; automatic stock by recipe; sales reports; income and expenses; staff PIN mode", "publisher": {"@type": "Organization", "name": "OneCloudSoft", "url": "https://onecloudsoft.com/"}, "author": {"@type": "Organization", "name": "OneCloudSoft", "url": "https://onecloudsoft.com/"}}, {"@type": "WebSite", "name": "EzyPOS", "url": "https://www.ezypos.co/", "publisher": {"@type": "Organization", "name": "OneCloudSoft", "url": "https://onecloudsoft.com/"}}]};
 
 export default async function HomePage() {
   const ctx = await getContext();
@@ -28,6 +43,7 @@ export default async function HomePage() {
 
   return (
     <>
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(JSON_LD) }} />
       <section className="landing-hero">
         <div className="hero-ezy" aria-hidden="true"><EzyAvatar mood="hello" size={150} bob /></div>
         <p className="hero-kicker">{L("👋 น้อง Ezy เพื่อนแสนดีที่ช่วยดูแลร้านของคุณ", "👋 Meet Ezy — your friendly business buddy")}</p>
