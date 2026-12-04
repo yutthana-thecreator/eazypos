@@ -80,6 +80,10 @@ export default async function HomePage() {
           );
         })}
       </section>
+      {/* ลิงก์หน้าตามคำค้น (SEO) */}
+      <nav className="center muted small" style={{ margin: "8px 16px 28px", lineHeight: 2 }}>
+        <a href="/restaurant-pos">POS ร้านอาหาร</a> · <a href="/cafe-pos">POS ร้านกาแฟ</a> · <a href="/retail-pos">โปรแกรมขายหน้าร้าน</a> · <a href="/qr-ordering">สั่งอาหารผ่าน QR</a> · <a href="/free-pos">POS ฟรี</a> · <a href="/what-is-pos">ระบบ POS คืออะไร</a> · <a href="/koh-tao">POS เกาะเต่า</a>
+      </nav>
     </>
   );
 }
