@@ -6,6 +6,8 @@ const BASE = "https://www.ezypos.co";
 export default function sitemap(): MetadataRoute.Sitemap {
   return [
     { url: `${BASE}/`, changeFrequency: "weekly", priority: 1 },
+    { url: `${BASE}/koh-tao`, changeFrequency: "monthly", priority: 0.8 },
+    { url: `${BASE}/koh-tao/en`, changeFrequency: "monthly", priority: 0.7 },
     { url: `${BASE}/signup`, changeFrequency: "monthly", priority: 0.7 },
     { url: `${BASE}/login`, changeFrequency: "monthly", priority: 0.4 },
   ];
