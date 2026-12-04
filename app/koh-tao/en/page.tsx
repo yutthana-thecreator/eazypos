@@ -26,11 +26,6 @@ const C: KohTaoContent = {
    "name": "DiveCenterOS",
    "text": "Dive center management software",
    "url": "https://divecenteros.com/koh-tao"
-  },
-  {
-   "name": "Koh Tao Connect",
-   "text": "Book ferries, diving and boat trips on Koh Tao",
-   "url": "https://kohtaoconnect.com/koh-tao-ferry"
   }
  ],
  "title": "POS for Restaurants, Cafés & Bars on Koh Tao — QR Menu in English, PromptPay | EzyPOS",

@@ -26,11 +26,6 @@ const C: KohTaoContent = {
    "name": "DiveCenterOS",
    "text": "ระบบบริหารร้านดำน้ำ",
    "url": "https://divecenteros.com/koh-tao/th"
-  },
-  {
-   "name": "Koh Tao Connect",
-   "text": "จองตั๋วเรือ ดำน้ำ ทริปเรือ บนเกาะเต่า",
-   "url": "https://kohtaoconnect.com/koh-tao-ferry"
   }
  ],
  "title": "ระบบ POS ร้านอาหาร คาเฟ่ บาร์ เกาะเต่า — เมนู QR ภาษาอังกฤษ รับ PromptPay | EzyPOS",
