@@ -110,6 +110,8 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           </div>
         </header>
         {children}
+        {/* สถิติการเข้าชม (onecloudsoft.com/admin) — เฉพาะหน้าสาธารณะ ไม่นับหน้าแอดมินระบบ/หน้าในร้าน */}
+        {!isAdminArea && <script defer src="https://onecloudsoft.com/t.js" data-site="ezypos" />}
       </body>
     </html>
   );
