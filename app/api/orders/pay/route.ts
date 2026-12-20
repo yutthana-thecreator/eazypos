@@ -1,7 +1,9 @@
 import { prisma } from "@/lib/db";
 import { apiError, readJson, requireApi, str } from "@/lib/context";
 import { fail, ok } from "@/lib/http";
+import { after } from "next/server";
 import { acceptAndPay, payOrders, PAYMENT_METHODS, type PaymentMethod } from "@/lib/orders";
+import { autoPrintEnabled, autoPrintOrders } from "@/lib/autoPrint";
 
 export const runtime = "nodejs";
 
@@ -22,6 +24,7 @@ export async function POST(req: Request) {
       const r = await prisma.$transaction((tx) =>
         acceptAndPay(tx, { shop, orderId: orderIds[0], method, discount: Number(b.discount) || 0, cashReceived, staffName: actorName }),
       );
+      if (autoPrintEnabled(shop.id)) after(() => autoPrintOrders(shop.id, [orderIds[0]]));
       return ok(r);
     }
     const result = await prisma.$transaction((tx) =>
@@ -34,6 +37,8 @@ export async function POST(req: Request) {
         staffName: actorName,
       }),
     );
+    // บิลจ่ายทีหลัง: ใบออเดอร์ออกไปแล้วตอนเปิดบิล → พิมพ์ใบที่ชำระแล้วอีกใบ (ใบเสร็จ)
+    if (autoPrintEnabled(shop.id)) after(() => autoPrintOrders(shop.id, orderIds));
     return ok(result);
   } catch (e) {
     return fail(e);

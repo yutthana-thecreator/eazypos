@@ -1,7 +1,9 @@
 import { prisma } from "@/lib/db";
 import { apiError, readJson, requireApi, str } from "@/lib/context";
 import { fail, ok, orderQuota } from "@/lib/http";
+import { after } from "next/server";
 import { createOrder, parseLines, payOrders, PAYMENT_METHODS, type PaymentMethod } from "@/lib/orders";
+import { autoPrintEnabled, autoPrintOrders } from "@/lib/autoPrint";
 
 export const runtime = "nodejs";
 
@@ -54,6 +56,8 @@ export async function POST(req: Request) {
       });
       return { orderId: order.id, number: order.number, queueNo: order.queueNo, total: paid.total, change: paid.change, paid: true };
     });
+    // ร้านที่ตั้งเครื่องพิมพ์ PrintNode ไว้ → พิมพ์ใบออเดอร์อัตโนมัติ (หลังตอบหน้าจอแล้ว ไม่ทำให้ขายช้า)
+    if (autoPrintEnabled(shop.id)) after(() => autoPrintOrders(shop.id, [result.orderId]));
     return ok(result);
   } catch (e) {
     return fail(e);
