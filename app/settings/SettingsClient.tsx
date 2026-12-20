@@ -82,9 +82,13 @@ export default function SettingsClient({ lang, shop, shops, maxShops }: { lang: 
           <h2 style={{ marginTop: 6 }}>{L("รับเงิน", "Payments")}</h2>
           <div className="form-grid two">
             <div>
-              <label htmlFor="pp">{L("เลข PromptPay ของร้าน", "Shop PromptPay ID")}</label>
-              <input id="pp" inputMode="numeric" value={f.promptpayId} onChange={(e) => set("promptpayId", e.target.value.replace(/\D/g, "").slice(0, 13))} placeholder={L("เบอร์มือถือ 10 หลัก หรือเลข 13 หลัก", "10-digit mobile or 13-digit ID")} />
-              <div className="muted small" style={{ marginTop: 4 }}>{L("ใช้สร้าง QR ตามยอดบิลให้ลูกค้าสแกน เงินเข้าบัญชีร้านโดยตรง", "Used to show a QR for the bill amount. Money goes straight to your account.")}</div>
+              <label htmlFor="pp">{L("เลข PromptPay หรือรหัส QR รับเงิน K SHOP", "PromptPay ID or K SHOP payment QR code")}</label>
+              <input id="pp" value={f.promptpayId} onChange={(e) => { const v = e.target.value.replace(/\s+/g, ""); set("promptpayId", v.startsWith("000201") ? v.slice(0, 512) : v.replace(/\D/g, "").slice(0, 13)); }} placeholder={L("เบอร์มือถือ 10 หลัก, เลข 13 หลัก หรือรหัส QR ที่ขึ้นต้น 000201", "10-digit mobile, 13-digit ID, or a QR code starting 000201")} />
+              <div className="muted small" style={{ marginTop: 4 }}>
+                {f.promptpayId.startsWith("000201")
+                  ? L("ใช้ QR รับเงินของร้าน (K SHOP) — ระบบใส่ยอดบิลให้ ลูกค้าสแกนแล้วเงินเข้าบัญชีร้านค้า แอป K SHOP แจ้งเตือนยอดเอง", "Uses your shop's payment QR (K SHOP) with the bill amount filled in. K SHOP alerts you when money arrives.")
+                  : L("ใช้สร้าง QR ตามยอดบิลให้ลูกค้าสแกน เงินเข้าบัญชีร้านโดยตรง · ร้านที่มี K SHOP วางรหัส QR รับเงินได้ (สแกน QR ร้านด้วยแอปอ่าน QR แล้วคัดลอกข้อความมาวาง)", "Used to show a QR for the bill amount. Money goes straight to your account. K SHOP shops can paste their payment QR text instead.")}
+              </div>
             </div>
             <div>
               <label htmlFor="vat">VAT</label>

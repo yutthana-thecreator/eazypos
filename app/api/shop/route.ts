@@ -1,7 +1,7 @@
 import { prisma } from "@/lib/db";
 import { apiError, readJson, requireApi, str } from "@/lib/context";
 import { fail, ok } from "@/lib/http";
-import { validPromptpayId } from "@/lib/promptpay";
+import { isShopQrPayload, validPromptpayId } from "@/lib/promptpay";
 import { asShopType } from "@/lib/shopTypes";
 
 export const runtime = "nodejs";
@@ -14,7 +14,10 @@ export async function PATCH(req: Request) {
     const b = await readJson(req);
     const name = str(b.name, 80);
     if (!name) return apiError("กรอกชื่อร้าน");
-    const promptpayId = str(b.promptpayId, 20).replace(/[^0-9]/g, "");
+    // เลข PromptPay หรือรหัส "QR รับเงิน" ของร้าน (K SHOP ฯลฯ ขึ้นต้น 000201)
+    const ppRaw = str(b.promptpayId, 512).replace(/\s+/g, "");
+    const promptpayId = ppRaw.startsWith("000201") ? ppRaw : ppRaw.replace(/[^0-9]/g, "");
+    if (promptpayId.startsWith("000201") && !isShopQrPayload(promptpayId)) return apiError("รหัส QR รับเงินไม่ถูกต้อง — คัดลอกจากแอป K SHOP ให้ครบทั้งชุด");
     if (promptpayId && !validPromptpayId(promptpayId)) return apiError("เลข PromptPay ต้องเป็นเบอร์มือถือ 10 หลัก หรือเลขประจำตัว 13 หลัก");
     const vatRate = Number(b.vatRate);
     if (![0, 7].includes(vatRate)) return apiError("VAT ต้องเป็น 0 หรือ 7");

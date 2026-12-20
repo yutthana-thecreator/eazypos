@@ -2,13 +2,14 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Printer } from "lucide-react";
 import PayModal, { type PayChoice } from "../components/PayModal";
 import { api } from "@/lib/client";
 import { makeL, pickName, type Lang } from "@/lib/i18n";
 import { fmtBaht, round2 } from "@/lib/money";
 import { orderNo, type OrderDTO } from "@/lib/orderDto";
+import { alertSound, announcePaid, usePageSound } from "@/lib/sound";
 
 type Props = {
   lang: Lang;
@@ -34,6 +35,14 @@ export default function BillsClient(p: Props) {
   const [paid, setPaid] = useState<{ firstOrderId: string; total: number; change: number | null } | null>(null);
   const [err, setErr] = useState("");
   const [busyId, setBusyId] = useState("");
+  usePageSound(); // ปลดล็อกเสียงตอนแตะจอครั้งแรก (สวิตช์เปิด/ปิดอยู่ที่หน้าขาย จำต่อเครื่อง)
+  // ออเดอร์ QR ใหม่ที่รอรับ → ปี๊บเตือน (ไม่ดังตอนเปิดหน้าครั้งแรก)
+  const seenPending = useRef<Set<string> | null>(null);
+  useEffect(() => {
+    const ids = open.filter((o) => o.kitchenStatus === "pending").map((o) => o.id);
+    if (seenPending.current && ids.some((id) => !seenPending.current!.has(id))) alertSound();
+    seenPending.current = new Set([...(seenPending.current ?? []), ...ids]);
+  }, [open]);
 
   const reload = useCallback(async () => {
     const r = await api<{ orders: OrderDTO[] }>("/api/orders/open");
@@ -97,6 +106,7 @@ export default function BillsClient(p: Props) {
     }
     setPay(null);
     setPaid({ firstOrderId: r.firstOrderId, total: r.total ?? 0, change: r.change ?? null });
+    announcePaid(r.total ?? 0);
     await reload();
     router.refresh();
     return null;

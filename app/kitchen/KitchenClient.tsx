@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "@/lib/client";
 import { makeL, pickName, type Lang } from "@/lib/i18n";
 import { orderNo, type OrderDTO } from "@/lib/orderDto";
+import { alertSound, usePageSound } from "@/lib/sound";
 
 const LATE_MIN = 15; // ตั๋วที่ค้างเกินนี้ขึ้นกรอบแดง
 
@@ -13,30 +14,26 @@ export default function KitchenClient({ lang, useKitchen }: { lang: Lang; useKit
   const [now, setNow] = useState(Date.now());
   const [err, setErr] = useState("");
   const [busyId, setBusyId] = useState("");
-  const [sound, setSound] = useState(false);
-  const audio = useRef<AudioContext | null>(null);
+  // เสียง: ปี๊บ 3 ครั้งซ้ำทุก 2.5 วิ จนกว่าตั๋วใหม่ทุกใบถูกกด "เริ่มทำ/รับ" (แบบ Foodville) · สวิตช์จำต่อเครื่อง
+  const { soundOn, setSoundOn, locked: soundLocked } = usePageSound();
   const seen = useRef<Set<string> | null>(null);
-
-  const beep = useCallback(() => {
-    const ctx = audio.current;
-    if (!ctx) return;
-    const o = ctx.createOscillator();
-    const g = ctx.createGain();
-    o.frequency.value = 880;
-    g.gain.setValueAtTime(0.2, ctx.currentTime);
-    g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.5);
-    o.connect(g).connect(ctx.destination);
-    o.start();
-    o.stop(ctx.currentTime + 0.5);
-  }, []);
+  const [unacked, setUnacked] = useState<Set<string>>(new Set());
+  const beep = alertSound;
 
   const load = useCallback(async () => {
     const r = await api<{ orders: OrderDTO[]; now: string }>("/api/kitchen");
     if (!r.ok || !r.orders) return setErr(r.message ?? "error");
     setErr("");
     // มีตั๋วใหม่ที่ยังไม่เคยเห็น → ส่งเสียง (ไม่ดังตอนโหลดครั้งแรก)
-    const ids = new Set(r.orders.map((o) => o.id));
-    if (seen.current && r.orders.some((o) => !seen.current!.has(o.id))) beep();
+    const list = r.orders;
+    const ids = new Set(list.map((o) => o.id));
+    if (seen.current) {
+      const needsAck = (o: OrderDTO) => o.kitchenStatus === "new" || (o.kitchenStatus === "pending" && !o.payIntent);
+      const fresh = r.orders.filter((o) => !seen.current!.has(o.id) && needsAck(o)).map((o) => o.id);
+      if (fresh.length) beep();
+      // ตั๋วที่ยังเป็น "ใหม่/รอรับ" และยังไม่ได้กด → เตือนซ้ำ
+      setUnacked((prev) => new Set([...prev, ...fresh].filter((id) => list.some((o) => o.id === id && needsAck(o)))));
+    }
     seen.current = ids;
     setOrders(r.orders);
     setNow(r.now ? new Date(r.now).getTime() : Date.now());
@@ -48,23 +45,20 @@ export default function KitchenClient({ lang, useKitchen }: { lang: Lang; useKit
     return () => clearInterval(t);
   }, [load]);
 
+  useEffect(() => {
+    if (!soundOn || unacked.size === 0) return;
+    const t = setInterval(beep, 2500);
+    return () => clearInterval(t);
+  }, [soundOn, unacked, beep]);
+
   async function act(o: OrderDTO, action: string) {
+    setUnacked((prev) => { const n = new Set(prev); n.delete(o.id); return n; });
     if (action === "reject" && !confirm(L(`ปฏิเสธออเดอร์ ${orderNo(o.number)}?`, `Reject order ${orderNo(o.number)}?`))) return;
     setBusyId(o.id);
     const r = await api(`/api/orders/${o.id}/kitchen`, "POST", { action });
     setBusyId("");
     if (!r.ok) setErr(r.message ?? "error");
     await load();
-  }
-
-  function enableSound() {
-    try {
-      audio.current = new AudioContext();
-      setSound(true);
-      beep();
-    } catch {
-      setSound(false);
-    }
   }
 
   const statusLabel: Record<string, string> = {
@@ -81,8 +75,9 @@ export default function KitchenClient({ lang, useKitchen }: { lang: Lang; useKit
           <h1>{L("จอครัว", "Kitchen")}</h1>
           <p className="sub">{L("อัปเดตเองทุก 5 วินาที", "Refreshes every 5 seconds")}</p>
         </div>
-        <button className={`btn sm ${sound ? "ghost" : ""}`} onClick={enableSound} disabled={sound}>{sound ? L("เสียงแจ้งเตือน: เปิด", "Alert sound: on") : L("เปิดเสียงแจ้งเตือน", "Turn on alert sound")}</button>
+        <button className={`btn sm ${soundOn ? "ghost" : ""}`} onClick={() => setSoundOn(!soundOn)}>{soundOn ? L("🔊 เสียงแจ้งเตือน: เปิด", "🔊 Alert sound: on") : L("🔇 เปิดเสียงแจ้งเตือน", "🔇 Turn on alert sound")}</button>
       </div>
+      {soundOn && soundLocked && <div className="alert info" style={{ marginBottom: 12 }}>{L("แตะจอ 1 ครั้งเพื่อให้เสียงแจ้งเตือนทำงาน", "Tap the screen once so alert sounds can play")}</div>}
       {!useKitchen && <div className="alert info" style={{ marginBottom: 12 }}>{L("ร้านนี้ปิดการส่งออเดอร์ขึ้นจอครัว — จะเห็นเฉพาะออเดอร์ QR ที่รอรับ", "Kitchen display is off for this shop — only QR orders waiting to be accepted appear here")}</div>}
       {err && <div className="alert error" style={{ marginBottom: 12 }}>{err}</div>}
       {orders === null ? (

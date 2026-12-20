@@ -36,7 +36,7 @@ export default function PayModal({ lang, title, subtotal, hasPromptpay, onConfir
   const [method, setMethod] = useState<PayChoice["method"]>(initialMethod ?? "cash");
   const [discountText, setDiscountText] = useState("");
   const [cashText, setCashText] = useState("");
-  const [qr, setQr] = useState<{ amount: number; url: string } | null>(null);
+  const [qr, setQr] = useState<{ amount: number; url: string; merchant: string } | null>(null);
   const [qrErr, setQrErr] = useState("");
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
@@ -56,9 +56,9 @@ export default function PayModal({ lang, title, subtotal, hasPromptpay, onConfir
     setQr(null);
     setQrErr("");
     const t = setTimeout(async () => {
-      const r = await api<{ qrDataUrl: string; amount: number }>("/api/promptpay/qr", "POST", { amount: total });
+      const r = await api<{ qrDataUrl: string; amount: number; merchant?: string }>("/api/promptpay/qr", "POST", { amount: total });
       if (!alive) return;
-      if (r.ok && r.qrDataUrl) setQr({ amount: r.amount ?? total, url: r.qrDataUrl });
+      if (r.ok && r.qrDataUrl) setQr({ amount: r.amount ?? total, url: r.qrDataUrl, merchant: r.merchant ?? "" });
       else setQrErr(r.message ?? "error");
     }, 250);
     return () => { alive = false; clearTimeout(t); };
@@ -124,7 +124,10 @@ export default function PayModal({ lang, title, subtotal, hasPromptpay, onConfir
               <>
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img src={qr.url} alt={`PromptPay QR ${qr.amount}`} />
-                <div className="muted small">{L("ให้ลูกค้าสแกน แล้วตรวจยอดเข้าบัญชีก่อนกดยืนยัน", "Let the customer scan, then check the money arrived before confirming")}</div>
+                {qr.merchant && <div className="small"><b>K SHOP · {qr.merchant}</b></div>}
+                <div className="muted small">{qr.merchant
+                  ? L("ให้ลูกค้าสแกน รอแอป K SHOP แจ้งเงินเข้าตรงยอด แล้วกดยืนยัน", "Let the customer scan, wait for K SHOP to announce the amount, then confirm")
+                  : L("ให้ลูกค้าสแกน แล้วตรวจยอดเข้าบัญชีก่อนกดยืนยัน", "Let the customer scan, then check the money arrived before confirming")}</div>
               </>
             ) : (
               <div className="muted">...</div>

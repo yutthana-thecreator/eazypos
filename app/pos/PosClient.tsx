@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Plus, Printer, ScanBarcode, ShoppingCart, Trash2, X } from "lucide-react";
+import { Plus, Printer, ScanBarcode, ShoppingCart, Trash2, Volume2, VolumeX, X } from "lucide-react";
 import PayModal, { type PayChoice } from "../components/PayModal";
 import { api } from "@/lib/client";
 import { makeL, pickName, type Lang } from "@/lib/i18n";
@@ -12,6 +12,7 @@ import { orderNo } from "@/lib/orderDto";
 import OptionPicker from "../components/OptionPicker";
 import Ezy from "../components/Ezy";
 import type { OptChoice, OptGroup } from "@/lib/optionTypes";
+import { announcePaid, usePageSound } from "@/lib/sound";
 
 type Product = { id: string; name: string; nameEn: string; price: number; categoryId: string | null; barcode: string | null; soldOut: boolean; img: string | null; groupIds: string[] };
 type Line = { key: string; productId?: string; name: string; nameEn: string; price: number; qty: number; note: string; optionIds: string[]; options: string };
@@ -50,6 +51,8 @@ export default function PosClient({ lang, shop, optionGroups, categories, produc
   const [err, setErr] = useState("");
   const [done, setDone] = useState<Done | null>(null);
   const searchRef = useRef<HTMLInputElement>(null);
+  // เสียง: ติ๊กทุกปุ่ม + ติ๊ง-ด่องและพูดยอดเมื่อรับเงิน (ปิด/เปิดที่ปุ่มลำโพง จำต่อเครื่อง)
+  const { soundOn, setSoundOn, locked: soundLocked } = usePageSound({ clicks: true });
 
   useEffect(() => setProducts(initial), [initial]);
   // ร้านค้าปลีก: โฟกัสช่องค้นหาไว้เสมอ → เครื่องสแกนบาร์โค้ดยิงเข้าช่องนี้
@@ -144,6 +147,7 @@ export default function PosClient({ lang, shop, optionGroups, categories, produc
     if (!r.ok || !r.orderId) return r.message ?? "error";
     setPaying(false);
     setDone({ orderId: r.orderId, number: r.number ?? 0, queueNo: r.queueNo ?? null, total: r.total ?? total, change: r.change ?? null, paid: !!r.paid });
+    if (r.paid) announcePaid(r.total ?? total);
     reset();
     router.refresh();
     return null;
@@ -173,7 +177,11 @@ export default function PosClient({ lang, shop, optionGroups, categories, produc
             <button className={`btn btn-icon ${soldOutMode ? "accent" : "ghost"}`} onClick={() => setSoldOutMode((v) => !v)} title={L("ตั้งสินค้าหมด/มีขาย", "Mark items sold out / available")}>
               {L("หมด", "Out")}
             </button>
+            <button data-nosound className="btn btn-icon ghost" onClick={() => setSoundOn(!soundOn)} title={soundOn ? L("ปิดเสียง", "Mute") : L("เปิดเสียง", "Sound on")} aria-label={soundOn ? L("ปิดเสียง", "Mute") : L("เปิดเสียง", "Sound on")}>
+              {soundOn ? <Volume2 size={18} /> : <VolumeX size={18} />}
+            </button>
           </div>
+          {soundOn && soundLocked && <div className="muted small" style={{ marginBottom: 8 }}>{L("🔊 แตะจอ 1 ครั้งเพื่อเปิดเสียง", "🔊 Tap the screen once to enable sound")}</div>}
           {soldOutMode && <div className="alert warn" style={{ marginBottom: 10 }}>{L("โหมดตั้งสินค้าหมด: แตะสินค้าเพื่อสลับ หมด ↔ มีขาย แล้วกดปุ่ม \"หมด\" อีกครั้งเพื่อกลับไปขาย", "Sold-out mode: tap an item to toggle it, then press the button again to return to selling")}</div>}
 
           {categories.length > 0 && (

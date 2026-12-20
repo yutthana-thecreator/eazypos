@@ -71,7 +71,7 @@ export const GUIDES: Guide[] = [
       ["ในตะกร้า กด +/− ปรับจำนวน · \"+ หมายเหตุ\" เช่น ไม่เผ็ด · บนมือถือกดแถบด้านล่างเพื่อเปิดตะกร้า", "In the cart use +/− for quantity and \"+ Note\" (e.g. no chilli) · on phones tap the bottom bar to open the cart"],
       ["กด \"รับเงิน\" เลือก \"เงินสด\" / \"PromptPay\" / \"โอน\" / \"บัตร\" ใส่ \"ส่วนลด (บาท)\" ได้", "Press \"Pay\", choose Cash / PromptPay / Transfer / Card; add a discount in baht if needed"],
       ["เงินสด: ใส่ \"รับเงินมา\" หรือกดปุ่มธนบัตรด่วน ระบบคำนวณ \"เงินทอน\" ให้ (เว้นว่าง = จ่ายพอดี)", "Cash: enter the amount received or tap a quick-cash button; change is calculated (blank = exact)"],
-      ["PromptPay: ให้ลูกค้าสแกน QR บนจอ ตรวจว่าเงินเข้าบัญชีแล้วค่อยกด \"ได้รับเงินแล้ว\"", "PromptPay: customer scans the on-screen QR — check the money arrived, then press \"Received\""],
+      ["PromptPay: ให้ลูกค้าสแกน QR บนจอ ตรวจว่าเงินเข้าบัญชีแล้วค่อยกด \"ได้รับเงินแล้ว\" · ร้านที่มี K SHOP ใส่รหัส QR รับเงินของร้านที่ \"ตั้งค่าร้าน\" ได้ QR จะใส่ยอดให้ และแอป K SHOP แจ้งเงินเข้า · รับเงินเสร็จระบบส่งเสียงติ๊ง-ด่องและพูดยอด (ปิดได้ที่ปุ่มลำโพงหน้าขาย)", "PromptPay: customer scans the on-screen QR — check the money arrived, then press \"Received\" · K SHOP shops can paste their payment QR code in \"Settings\": the QR gets the amount and K SHOP announces the payment · after each payment EzyPOS chimes and reads the amount (mute with the speaker button on Sell)"],
       ["เสร็จแล้วกด \"ใบเสร็จ\" เพื่อพิมพ์ หรือ \"ขายต่อ\"", "Then print the \"Receipt\" or press \"Next sale\""],
     ],
     tips: [
@@ -127,7 +127,7 @@ export const GUIDES: Guide[] = [
     shop: "restaurant",
     steps: [
       ["เปิดใช้ที่ \"ตั้งค่าร้าน\" → \"ส่งออเดอร์ขึ้นจอครัว\" (เจ้าของ)", "Turn on in \"Settings\" → \"Send orders to the kitchen screen\" (owner)"],
-      ["เปิดหน้า \"ครัว\" บนแท็บเล็ต/จอในครัว กด \"เปิดเสียงแจ้งเตือน\" ทุกครั้งที่เปิดหน้า", "Open \"Kitchen\" on a kitchen tablet and press \"Enable sound\" each time"],
+      ["เปิดหน้า \"ครัว\" บนแท็บเล็ต/จอในครัว แล้วแตะจอ 1 ครั้งให้เสียงทำงาน · ออเดอร์ใหม่จะปี๊บซ้ำจนกด \"เริ่มทำ\" (ปิด/เปิดเสียงที่ปุ่มบนหน้า ระบบจำไว้ต่อเครื่อง)", "Open \"Kitchen\" on a kitchen tablet and tap the screen once to enable sound · new orders beep until you press \"Start\" (the sound switch is remembered per device)"],
       ["ออเดอร์ใหม่: \"เริ่มทำ\" → \"ทำเสร็จ\" → \"เสิร์ฟแล้ว\" (หรือ \"เสร็จเลย\")", "New order: \"Start\" → \"Done\" → \"Served\" (or \"Done now\")"],
     ],
     tips: [["ออเดอร์ที่ค้างเกิน 15 นาทีจะมีกรอบแดง", "Orders waiting 15+ minutes get a red border"]],
