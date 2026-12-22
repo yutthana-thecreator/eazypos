@@ -82,6 +82,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           >
             {children}
           </AppShell>
+          <script defer src="/_vercel/insights/script.js" />
         </body>
       </html>
     );
@@ -112,6 +113,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         {children}
         {/* สถิติการเข้าชม (onecloudsoft.com/admin) — เฉพาะหน้าสาธารณะ ไม่นับหน้าแอดมินระบบ/หน้าในร้าน */}
         {!isAdminArea && <script defer src="https://onecloudsoft.com/t.js" data-site="ezypos" />}
+        <script defer src="/_vercel/insights/script.js" />
       </body>
     </html>
   );
