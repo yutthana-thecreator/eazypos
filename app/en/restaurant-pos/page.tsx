@@ -42,7 +42,7 @@ const P: SeoPage = {
   ],
   [
    "Menu options",
-   "Sweetness, size, extras, each with its own extra price."
+   "Spice level, portion size, extra egg, each with its own extra price."
   ],
   [
    "Stock by recipe",
