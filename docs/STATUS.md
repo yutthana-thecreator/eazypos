@@ -1,6 +1,6 @@
 # STATUS — EzyPOS อยู่ตรงไหนตอนนี้
 
-> **อัปเดตล่าสุด:** 2026-12-04 · เก็บให้สั้น
+> **อัปเดตล่าสุด:** 2026-12-26 · เก็บให้สั้น
 
 ## ขึ้นระบบจริงแล้ว (2026-11-28)
 
@@ -13,6 +13,7 @@
 - **แอดมินเข้าจัดการร้านแทน** (2026-11-28 เจ้าของขอ): ปุ่มในหน้า /admin → ตั้งเมนู/ร้าน/พนักงาน/โต๊ะแทนได้ 1 ชม. + บันทึกทุกการแก้ไข · รัน `2026-11-28-admin-impersonate.sql` ที่ production แล้ว · ทดสอบในเครื่อง 94 ข้อผ่าน
 
 - **SEO หน้าคำค้น** (2026-12-04 เจ้าของสั่ง): `/restaurant-pos` `/cafe-pos` `/retail-pos` `/qr-ordering` `/free-pos` `/what-is-pos` + `/koh-tao` `/koh-tao/en` · component `app/components/SeoLanding.tsx` (ราคาอ่านจาก `lib/plans.ts`) · ลิงก์ท้ายหน้าแรก + sitemap · ส่ง sitemap ใน Search Console แล้ว
+- **SEO รอบ 2** (2026-12-26 เจ้าของสั่ง "ทำ SEO EzyPOS ต่อ"): หน้าไทยใหม่ `/pos-price` `/pos-app` `/stock-program` `/grocery-pos` `/how-to-choose-pos` · หน้าอังกฤษ `/en` `/en/restaurant-pos` `/en/cafe-pos` `/en/retail-pos` `/en/qr-ordering` `/en/free-pos` `/en/pos-system-thailand` · รายชื่อหน้า+คู่ภาษา (hreflang) ที่ `lib/seo.ts` ที่เดียว (sitemap/ลิงก์/ภาษา `<html>` ตามเอง) · หน้า SEO ภาษาตายตัวตาม URL ไม่ตาม cookie · `/llms.txt` · robots อนุญาตบอท AI · ไฟล์คีย์ IndexNow ใน `public/` · ส่วน "ปัญหาที่เจอ" (pains) ใน SeoLanding
 
 ## เสร็จแล้ว (ทดสอบในเครื่องพัฒนา)
 

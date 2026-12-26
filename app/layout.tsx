@@ -19,6 +19,7 @@ import { ordersThisMonth } from "@/lib/http";
 import { makeL } from "@/lib/i18n";
 import { getLang } from "@/lib/i18n-server";
 import { EzyAvatar } from "./components/Ezy";
+import { fixedLangFor, langAlternates } from "@/lib/seo";
 
 export const metadata: Metadata = {
   title: "EzyPOS — ระบบขายหน้าร้านรายเดือน",
@@ -29,7 +30,8 @@ export const viewport: Viewport = { width: "device-width", initialScale: 1, them
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   const pathname = (await headers()).get("x-pathname") ?? "";
-  const lang = await getLang();
+  // หน้า SEO มีภาษาตายตัวตาม URL (หน้าไทย = th, /en/... = en) ไม่ตาม cookie — Google เห็นภาษาตรงกับเนื้อหา
+  const lang = fixedLangFor(pathname) ?? (await getLang());
   const L = makeL(lang);
 
   // หน้าลูกค้าสแกน QR / หน้าพิมพ์ใบเสร็จ → ไม่มีเมนู (แม้เปิดบนเครื่องที่ล็อกอินอยู่)
@@ -89,6 +91,10 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   }
 
   const admin = await isAdmin();
+  // หน้า SEO: ปุ่มภาษาพาไปหน้าคู่ภาษา (หน้าไทยที่ไม่มีหน้าอังกฤษ → /en)
+  const fixed = fixedLangFor(pathname);
+  const alt = fixed ? langAlternates(pathname === "/" ? "" : pathname.slice(1)) : undefined;
+  const seoPaths = fixed ? { th: alt?.th ?? "/", en: alt?.en ?? "/en" } : undefined;
   return (
     <html lang={lang}>
       <body>
@@ -106,7 +112,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
                   <Link href="/signup" className="btn sm">{L("เริ่มใช้ฟรี", "Start free")}</Link>
                 </>
               )}
-              <LanguageToggle lang={lang} />
+              <LanguageToggle lang={lang} paths={seoPaths} />
             </div>
           </div>
         </header>

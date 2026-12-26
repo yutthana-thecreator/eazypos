@@ -9,6 +9,7 @@ import { getLang } from "@/lib/i18n-server";
 import { fmtBaht } from "@/lib/money";
 import { PLANS, PLAN_IDS, TRIAL_DAYS } from "@/lib/plans";
 import { EzyAvatar } from "./components/Ezy";
+import { SEO_EN, SEO_TH, toPath } from "@/lib/seo";
 
 export const dynamic = "force-dynamic";
 
@@ -20,7 +21,7 @@ export const metadata: Metadata = {
   title: { absolute: SEO_TITLE },
   description: SEO_DESC,
   keywords: ["ระบบ POS", "POS ร้านอาหาร", "ระบบขายหน้าร้าน", "สั่งอาหาร QR", "POS คาเฟ่", "restaurant POS", "mobile POS"],
-  alternates: { canonical: "/" },
+  alternates: { canonical: "/", languages: { th: "/", en: "/en", "x-default": "/" } },
   openGraph: { type: "website", siteName: "EzyPOS", url: "/", locale: "th_TH", title: SEO_TITLE, description: SEO_DESC, images: [{ url: "/og-image.png", width: 1200, height: 630 }] },
   twitter: { card: "summary_large_image", title: SEO_TITLE, description: SEO_DESC, images: ["/og-image.png"] },
 };
@@ -80,9 +81,10 @@ export default async function HomePage() {
           );
         })}
       </section>
-      {/* ลิงก์หน้าตามคำค้น (SEO) */}
+      {/* ลิงก์หน้าตามคำค้น (SEO) — รายชื่ออยู่ที่ lib/seo.ts */}
       <nav className="center muted small" style={{ margin: "8px 16px 28px", lineHeight: 2 }}>
-        <a href="/restaurant-pos">POS ร้านอาหาร</a> · <a href="/cafe-pos">POS ร้านกาแฟ</a> · <a href="/retail-pos">โปรแกรมขายหน้าร้าน</a> · <a href="/qr-ordering">สั่งอาหารผ่าน QR</a> · <a href="/free-pos">POS ฟรี</a> · <a href="/what-is-pos">ระบบ POS คืออะไร</a> · <a href="/koh-tao">POS เกาะเต่า</a>
+        {(lang === "en" ? SEO_EN.filter(([s]) => s !== "en") : SEO_TH).map(([s, n], i) => <span key={s}>{i > 0 && " · "}<a href={toPath(s)}>{n}</a></span>)}
+        {" · "}{lang === "en" ? <a href="/en" hrefLang="en">EzyPOS in English</a> : <a href="/en" hrefLang="en">English</a>}
       </nav>
     </>
   );
